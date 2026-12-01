@@ -24,6 +24,7 @@ import {
 import useFeatureStore from '../../store/featureStore';
 import ClassStandings from '../../components/results/ClassStandings';
 import RemoveScoreButton from '../../components/results/RemoveScoreButton';
+import PrintableReportCard from '../../components/results/PrintableReportCard';
 import {
   gradeFor,
   hasScoreEntry,
@@ -70,6 +71,8 @@ export default function ResultsAdminPage() {
   const [modal, setModal] = useState(null); // 'reportCard'
   const [reportCard, setReportCard] = useState(null);
   const [reportStudent, setReportStudent] = useState(null);
+  // The quick summary, or the school's own card exactly as it will print.
+  const [cardView, setCardView] = useState('summary');
 
   useEffect(() => {
     Promise.all([classService.getAll(), subjectService.getAll()]).then(
@@ -189,17 +192,26 @@ export default function ResultsAdminPage() {
     }
   };
 
+  // The admin previews the card before publishing: drafts are included, and
+  // the card says so. It used to ask for published results only, so the one
+  // person who decides when to publish could not see what they were about to
+  // release.
   const viewReportCard = async (student) => {
     try {
       const res = await resultService.getReportCard(student._id, {
         term: filters.term,
         academicYear: filters.academicYear,
+        preview: 'true',
       });
       setReportCard(res.data.data);
       setReportStudent(student);
+      setCardView('summary');
       setModal('reportCard');
-    } catch {
-      toast.error('No published results for this student yet');
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message ||
+          'No scores entered for this student this term',
+      );
     }
   };
 
@@ -760,8 +772,8 @@ export default function ResultsAdminPage() {
       <Modal
         open={modal === 'reportCard'}
         onClose={() => setModal(null)}
-        title={`Report Card — ${reportStudent?.firstName} ${reportStudent?.lastName}`}
-        maxWidth={700}
+        title={`${reportCard?.draftCount ? 'Preview: ' : ''}Report Card — ${reportStudent?.firstName} ${reportStudent?.lastName}`}
+        maxWidth={cardView === 'full' ? 900 : 700}
         footer={
           <button className="btn btn--secondary" onClick={() => setModal(null)}>
             Close
@@ -770,172 +782,151 @@ export default function ResultsAdminPage() {
       >
         {reportCard && (
           <div>
+            {reportCard.draftCount > 0 && (
+              <div
+                role="status"
+                style={{
+                  padding: '10px 14px',
+                  marginBottom: 14,
+                  borderRadius: 'var(--radius-md)',
+                  background: 'rgba(245, 158, 11, 0.12)',
+                  borderLeft: '4px solid var(--clr-warning)',
+                  color: 'var(--clr-text)',
+                  fontSize: '0.875rem',
+                }}
+              >
+                <strong>Preview, not published.</strong> {reportCard.draftCount}{' '}
+                of {reportCard.results?.length} score
+                {reportCard.results?.length === 1 ? '' : 's'} on this card{' '}
+                {reportCard.draftCount === 1 ? 'is a draft' : 'are drafts'}. The
+                student and parents see none of them until you publish, and the
+                position and averages may change as other scores come in.
+              </div>
+            )}
             <div
               style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(4, 1fr)',
-                gap: 12,
-                marginBottom: 20,
+                display: 'flex',
+                gap: 6,
+                flexWrap: 'wrap',
+                marginBottom: 14,
               }}
             >
               {[
-                {
-                  l: 'Average',
-                  v: `${reportCard.summary?.average}%`,
-                  c: gradeColor(reportCard.summary?.grade),
-                },
-                {
-                  l: 'Grade',
-                  v: reportCard.summary?.grade,
-                  c: gradeColor(reportCard.summary?.grade),
-                },
-                {
-                  l: 'Position',
-                  v: `${reportCard.summary?.overallPosition}/${reportCard.summary?.totalStudentsInClass}`,
-                  c: '#1A4FAB',
-                },
-                {
-                  l: 'GPA',
-                  v: reportCard.summary?.gpa?.toFixed(2),
-                  c: '#7C3AED',
-                },
-              ].map((item) => (
-                <div
-                  key={item.l}
-                  style={{
-                    textAlign: 'center',
-                    padding: 12,
-                    background: 'var(--clr-bg)',
-                    borderRadius: 'var(--radius-md)',
-                    borderTop: `3px solid ${item.c}`,
-                  }}
+                ['summary', 'Summary'],
+                ['full', 'Full card'],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`btn btn--sm ${cardView === value ? 'btn--primary' : 'btn--secondary'}`}
+                  onClick={() => setCardView(value)}
                 >
-                  <div
-                    style={{
-                      fontSize: '0.75rem',
-                      color: 'var(--clr-text-3)',
-                      marginBottom: 4,
-                    }}
-                  >
-                    {item.l}
-                  </div>
-                  <div
-                    style={{
-                      fontFamily: 'var(--font-display)',
-                      fontWeight: 800,
-                      fontSize: '1.25rem',
-                      color: item.c,
-                    }}
-                  >
-                    {item.v}
-                  </div>
-                </div>
+                  {label}
+                </button>
               ))}
             </div>
-            <div className="table-wrapper">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Subject</th>
-                    <th style={{ textAlign: 'center' }}>CA /{CA_MAX}</th>
-                    <th style={{ textAlign: 'center' }}>Exam</th>
-                    <th style={{ textAlign: 'center' }}>Total</th>
-                    <th style={{ textAlign: 'center' }}>Grade</th>
-                    <th style={{ textAlign: 'center' }}>Pos</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(reportCard.results || []).map((r) => (
-                    <tr key={r._id}>
-                      <td style={{ fontWeight: 600 }}>{r.subject?.name}</td>
-                      <td style={{ textAlign: 'center' }}>
-                        {caTotal(r.scores)}
-                      </td>
-                      <td style={{ textAlign: 'center' }}>
-                        {r.scores?.exam || 0}
-                      </td>
-                      <td
-                        style={{
-                          textAlign: 'center',
-                          fontWeight: 700,
-                          fontFamily: 'var(--font-display)',
-                        }}
-                      >
-                        {r.totalScore}
-                      </td>
-                      <td style={{ textAlign: 'center' }}>
-                        <span className={`grade grade-${r.grade}`}>
-                          {r.grade}
-                        </span>
-                      </td>
-                      <td
-                        style={{
-                          textAlign: 'center',
-                          fontWeight: 600,
-                          color:
-                            r.position <= 3
-                              ? 'var(--clr-accent)'
-                              : 'var(--clr-text-2)',
-                        }}
-                      >
-                        {r.position || '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {/* Cumulative — present from Second Term onwards */}
-            {reportCard.cumulative && (
-              <div style={{ marginTop: 20 }}>
+            {cardView === 'full' ? (
+              <PrintableReportCard
+                card={reportCard}
+                term={filters.term}
+                academicYear={filters.academicYear}
+              />
+            ) : (
+              <>
                 <div
                   style={{
-                    fontWeight: 700,
-                    fontSize: '0.9rem',
-                    marginBottom: 8,
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(4, 1fr)',
+                    gap: 12,
+                    marginBottom: 20,
                   }}
                 >
-                  Cumulative — {reportCard.cumulative.terms.join(' + ')}
-                  <span
-                    style={{
-                      fontWeight: 500,
-                      color: 'var(--clr-text-3)',
-                      marginLeft: 8,
-                    }}
-                  >
-                    avg {reportCard.cumulative.summary.average}% (
-                    {reportCard.cumulative.summary.grade}) · pos{' '}
-                    {reportCard.cumulative.summary.position || '—'}/
-                    {reportCard.cumulative.summary.totalStudentsInClass}
-                  </span>
+                  {[
+                    {
+                      l: 'Average',
+                      v: `${reportCard.summary?.average}%`,
+                      c: gradeColor(reportCard.summary?.grade),
+                    },
+                    {
+                      l: 'Grade',
+                      v: reportCard.summary?.grade,
+                      c: gradeColor(reportCard.summary?.grade),
+                    },
+                    {
+                      l: 'Position',
+                      v: `${reportCard.summary?.overallPosition}/${reportCard.summary?.totalStudentsInClass}`,
+                      c: '#1A4FAB',
+                    },
+                    {
+                      l: 'GPA',
+                      v: reportCard.summary?.gpa?.toFixed(2),
+                      c: '#7C3AED',
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.l}
+                      style={{
+                        textAlign: 'center',
+                        padding: 12,
+                        background: 'var(--clr-bg)',
+                        borderRadius: 'var(--radius-md)',
+                        borderTop: `3px solid ${item.c}`,
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: '0.75rem',
+                          color: 'var(--clr-text-3)',
+                          marginBottom: 4,
+                        }}
+                      >
+                        {item.l}
+                      </div>
+                      <div
+                        style={{
+                          fontFamily: 'var(--font-display)',
+                          fontWeight: 800,
+                          fontSize: '1.25rem',
+                          color: item.c,
+                        }}
+                      >
+                        {item.v}
+                      </div>
+                    </div>
+                  ))}
                 </div>
                 <div className="table-wrapper">
                   <table className="table">
                     <thead>
                       <tr>
                         <th>Subject</th>
-                        {reportCard.cumulative.terms.map((t) => (
-                          <th key={t} style={{ textAlign: 'center' }}>
-                            {t.replace(' Term', '')}
-                          </th>
-                        ))}
-                        <th style={{ textAlign: 'center' }}>Cum.</th>
+                        <th style={{ textAlign: 'center' }}>CA /{CA_MAX}</th>
+                        <th style={{ textAlign: 'center' }}>Exam</th>
+                        <th style={{ textAlign: 'center' }}>Total</th>
                         <th style={{ textAlign: 'center' }}>Grade</th>
+                        <th style={{ textAlign: 'center' }}>Pos</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {reportCard.cumulative.subjects.map((entry) => (
-                        <tr key={entry.subject?._id || entry.subject}>
+                      {(reportCard.results || []).map((r) => (
+                        <tr key={r._id}>
                           <td style={{ fontWeight: 600 }}>
-                            {entry.subject?.name}
+                            {r.subject?.name}
+                            {r.isPublished === false && (
+                              <span
+                                className="badge badge--warning"
+                                style={{ marginLeft: 6 }}
+                              >
+                                Draft
+                              </span>
+                            )}
                           </td>
-                          {reportCard.cumulative.terms.map((t) => (
-                            <td key={t} style={{ textAlign: 'center' }}>
-                              {entry.termScores[t] === undefined
-                                ? '—'
-                                : entry.termScores[t]}
-                            </td>
-                          ))}
+                          <td style={{ textAlign: 'center' }}>
+                            {caTotal(r.scores)}
+                          </td>
+                          <td style={{ textAlign: 'center' }}>
+                            {r.scores?.exam || 0}
+                          </td>
                           <td
                             style={{
                               textAlign: 'center',
@@ -943,34 +934,118 @@ export default function ResultsAdminPage() {
                               fontFamily: 'var(--font-display)',
                             }}
                           >
-                            {entry.cumulativeScore}
+                            {r.totalScore}
                           </td>
                           <td style={{ textAlign: 'center' }}>
-                            <span className={`grade grade-${entry.grade}`}>
-                              {entry.grade}
+                            <span className={`grade grade-${r.grade}`}>
+                              {r.grade}
                             </span>
+                          </td>
+                          <td
+                            style={{
+                              textAlign: 'center',
+                              fontWeight: 600,
+                              color:
+                                r.position <= 3
+                                  ? 'var(--clr-accent)'
+                                  : 'var(--clr-text-2)',
+                            }}
+                          >
+                            {r.position || '—'}
                           </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
-              </div>
+                {/* Cumulative — present from Second Term onwards */}
+                {reportCard.cumulative && (
+                  <div style={{ marginTop: 20 }}>
+                    <div
+                      style={{
+                        fontWeight: 700,
+                        fontSize: '0.9rem',
+                        marginBottom: 8,
+                      }}
+                    >
+                      Cumulative — {reportCard.cumulative.terms.join(' + ')}
+                      <span
+                        style={{
+                          fontWeight: 500,
+                          color: 'var(--clr-text-3)',
+                          marginLeft: 8,
+                        }}
+                      >
+                        avg {reportCard.cumulative.summary.average}% (
+                        {reportCard.cumulative.summary.grade}) · pos{' '}
+                        {reportCard.cumulative.summary.position || '—'}/
+                        {reportCard.cumulative.summary.totalStudentsInClass}
+                      </span>
+                    </div>
+                    <div className="table-wrapper">
+                      <table className="table">
+                        <thead>
+                          <tr>
+                            <th>Subject</th>
+                            {reportCard.cumulative.terms.map((t) => (
+                              <th key={t} style={{ textAlign: 'center' }}>
+                                {t.replace(' Term', '')}
+                              </th>
+                            ))}
+                            <th style={{ textAlign: 'center' }}>Cum.</th>
+                            <th style={{ textAlign: 'center' }}>Grade</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {reportCard.cumulative.subjects.map((entry) => (
+                            <tr key={entry.subject?._id || entry.subject}>
+                              <td style={{ fontWeight: 600 }}>
+                                {entry.subject?.name}
+                              </td>
+                              {reportCard.cumulative.terms.map((t) => (
+                                <td key={t} style={{ textAlign: 'center' }}>
+                                  {entry.termScores[t] === undefined
+                                    ? '—'
+                                    : entry.termScores[t]}
+                                </td>
+                              ))}
+                              <td
+                                style={{
+                                  textAlign: 'center',
+                                  fontWeight: 700,
+                                  fontFamily: 'var(--font-display)',
+                                }}
+                              >
+                                {entry.cumulativeScore}
+                              </td>
+                              <td style={{ textAlign: 'center' }}>
+                                <span className={`grade grade-${entry.grade}`}>
+                                  {entry.grade}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+                <div
+                  style={{
+                    marginTop: 16,
+                    padding: 14,
+                    background: 'var(--clr-bg)',
+                    borderRadius: 'var(--radius-md)',
+                    borderLeft: '4px solid var(--clr-primary)',
+                    fontStyle: 'italic',
+                    color: 'var(--clr-text-2)',
+                    fontSize: '0.9rem',
+                  }}
+                >
+                  "{reportCard.summary?.principalComment}"
+                </div>
+              </>
             )}
-            <div
-              style={{
-                marginTop: 16,
-                padding: 14,
-                background: 'var(--clr-bg)',
-                borderRadius: 'var(--radius-md)',
-                borderLeft: '4px solid var(--clr-primary)',
-                fontStyle: 'italic',
-                color: 'var(--clr-text-2)',
-                fontSize: '0.9rem',
-              }}
-            >
-              "{reportCard.summary?.principalComment}"
-            </div>
           </div>
         )}
       </Modal>

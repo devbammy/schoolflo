@@ -195,6 +195,13 @@ correction as a transfer. See [Known gaps](DOCUMENTATION.md#17-known-gaps).
 - **A Result's grade is stored**, so changing a scale needs
   `pnpm migrate:grades` (read-only) then `pnpm migrate:grades:apply`, which
   regrades Results and CA trackers by their class's level.
+- **Cards and standings read published results only, except an admin's
+  preview.** `?preview=true` on the report card and the class summary sets
+  `includeDrafts`, and the report-card controller honours it for an Admin
+  only: a teacher's preview would be a way round publishing, and a family
+  asking simply gets the published card. A preview carries `preview` and
+  `draftCount`, and a card with drafts prints "PREVIEW — NOT PUBLISHED" across
+  it. The certificate PDF never previews.
 - **The report card compares a student with their arm** (section): position,
   learners, highest/lowest/class average. `?scope=class` (staff only) and the
   admin's `GET /results/class/:classId/summary` give the whole class.
@@ -558,7 +565,7 @@ one shared underline read as broken.
 
 ## Testing
 
-`pnpm test` — 44 suites, 701 tests, Jest, `maxWorkers: 1`. The integration
+`pnpm test` — 45 suites, 710 tests, Jest, `maxWorkers: 1`. The integration
 suites need a MongoDB binary (`mongodb-memory-server` fetches it on first run)
 and take from about three minutes to ten on a slow machine, mostly bcrypt at
 cost 12. Tests that exercise failures log to the console by design, so judge a

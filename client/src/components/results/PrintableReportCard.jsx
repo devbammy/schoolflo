@@ -143,6 +143,13 @@ export default function PrintableReportCard({ card, term, academicYear }) {
 
       <div className="rc-scroll">
         <div ref={ref} className="rc">
+          {/* An admin's preview with unpublished scores. Marked on the sheet
+              itself, so a printed preview can never pass for an issued card. */}
+          {card?.draftCount > 0 && (
+            <div className="rc-preview-mark" aria-hidden="true">
+              PREVIEW — NOT PUBLISHED
+            </div>
+          )}
           {/* ── School header ─────────────────────────────────────────── */}
           <header className="rc-head">
             {logo}

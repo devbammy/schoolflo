@@ -131,6 +131,15 @@ const computeClassStatistics = async (classId, term, academicYear) => {
 };
 
 /**
+ * Which results a card or standings are built from. Published only, except
+ * for an admin's preview before publishing (`includeDrafts`). The controllers
+ * decide who may ask for drafts; nothing here knows the viewer, so a family's
+ * request can never reach a draft through this file.
+ */
+const resultsFilter = (includeDrafts) =>
+  includeDrafts ? {} : { isPublished: true };
+
+/**
  * The school's report card for one student and term, everything its printed
  * design carries (see the first-, second- and third-term sheets it supplied):
  *
@@ -149,13 +158,13 @@ const generateReportCard = async (
   studentId,
   term,
   academicYear,
-  { scope = 'arm' } = {},
+  { scope = 'arm', includeDrafts = false } = {},
 ) => {
   const results = await Result.find({
     student: studentId,
     term,
     academicYear,
-    isPublished: true,
+    ...resultsFilter(includeDrafts),
   })
     .populate('subject', 'name code creditUnit isCore')
     .populate('class', 'name level')
@@ -181,7 +190,7 @@ const generateReportCard = async (
     class: classId,
     term,
     academicYear,
-    isPublished: true,
+    ...resultsFilter(includeDrafts),
   })
     .select('student subject totalScore')
     .lean();
@@ -247,6 +256,7 @@ const generateReportCard = async (
       computeCumulative(studentId, classId, term, academicYear, {
         level,
         cohort,
+        includeDrafts,
       }),
       attendanceFor(studentId, term, academicYear),
       ReportRemark.findOne({ student: studentId, term, academicYear })
@@ -259,6 +269,12 @@ const generateReportCard = async (
     ]);
 
   return {
+    // A preview says so, and how many of its scores no family has seen yet,
+    // so the page can mark it and a printed preview never passes for a card.
+    preview: includeDrafts,
+    draftCount: includeDrafts
+      ? results.filter((r) => !r.isPublished).length
+      : 0,
     results: rows,
     cumulative,
     gradeScale: GRADE_SCALES[scaleKey],
@@ -528,7 +544,7 @@ const computeCumulative = async (
   classId,
   term,
   academicYear,
-  { level, cohort } = {},
+  { level, cohort, includeDrafts = false } = {},
 ) => {
   const terms = termsUpTo(term);
   if (terms.length < 2) return null;
@@ -540,7 +556,7 @@ const computeCumulative = async (
     class: classId,
     academicYear,
     term: { $in: terms },
-    isPublished: true,
+    ...resultsFilter(includeDrafts),
   })
     .select('student subject term totalScore')
     .populate('subject', 'name code creditUnit')
@@ -559,19 +575,19 @@ const computeCumulative = async (
  * A class's standings for a term, for the admin: every student's average and
  * position, with the highest, lowest and class average, either for one arm
  * (`section`) or for the whole class together. Published results only, the
- * same figures the report cards print.
+ * same figures the report cards print, unless an admin previews with drafts.
  */
 const summariseClass = async (
   classId,
   term,
   academicYear,
-  { section } = {},
+  { section, includeDrafts = false } = {},
 ) => {
   const classRows = await Result.find({
     class: classId,
     term,
     academicYear,
-    isPublished: true,
+    ...resultsFilter(includeDrafts),
   })
     .select('student totalScore')
     .lean();

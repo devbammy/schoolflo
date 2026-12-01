@@ -9,8 +9,9 @@ import { gradeColor } from '../../utils/grading';
  * whole class together.
  *
  * Report cards compare a student with their own arm. This view adds the whole
- * class, as the school asked, so the office can see both. Published results
- * only, the figures the cards print.
+ * class, as the school asked, so the office can see both. Unpublished scores
+ * are included by default, so the admin can check the standings before
+ * publishing; switched off, it shows only what families can see.
  */
 export default function ClassStandings({
   classId,
@@ -21,6 +22,7 @@ export default function ClassStandings({
   const [scope, setScope] = useState('');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [withDrafts, setWithDrafts] = useState(true);
 
   useEffect(() => setScope(''), [classId]);
 
@@ -33,6 +35,7 @@ export default function ClassStandings({
         term,
         academicYear,
         section: scope || undefined,
+        preview: withDrafts ? 'true' : undefined,
       })
       .then((res) => live && setData(res.data.data))
       .catch(() => live && setData(null))
@@ -40,7 +43,7 @@ export default function ClassStandings({
     return () => {
       live = false;
     };
-  }, [classId, term, academicYear, scope]);
+  }, [classId, term, academicYear, scope, withDrafts]);
 
   const choices = [
     { value: '', label: 'Whole class' },
@@ -76,6 +79,23 @@ export default function ClassStandings({
         >
           <Trophy size={16} /> Class standings · {term}
         </span>
+        <label
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            fontSize: '0.8125rem',
+            color: 'var(--clr-text-2)',
+            margin: 0,
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={withDrafts}
+            onChange={(e) => setWithDrafts(e.target.checked)}
+          />
+          Include unpublished scores
+        </label>
         {choices.length > 1 && (
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {choices.map((c) => (
@@ -99,8 +119,8 @@ export default function ClassStandings({
           </div>
         ) : !data?.students?.length ? (
           <p style={{ margin: 0, color: 'var(--clr-text-3)' }}>
-            No published results for {scope ? `arm ${scope}` : 'this class'} in{' '}
-            {term} {academicYear}.
+            No {withDrafts ? '' : 'published '}results for{' '}
+            {scope ? `arm ${scope}` : 'this class'} in {term} {academicYear}.
           </p>
         ) : (
           <>

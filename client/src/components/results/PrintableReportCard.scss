@@ -33,6 +33,28 @@
   line-height: 1.35;
   box-sizing: border-box;
 
+  // An admin's preview, across the middle of the sheet. Above the content and
+  // see-through, so every figure stays readable; printed in colour forced on,
+  // or browsers drop it as "background" and the printout looks issued.
+  &-preview-mark {
+    position: absolute;
+    top: 42%;
+    left: 50%;
+    z-index: 5;
+    transform: translate(-50%, -50%) rotate(-28deg);
+    padding: 4mm 8mm;
+    border: 2px solid rgba(220, 38, 38, 0.55);
+    border-radius: 6px;
+    color: rgba(220, 38, 38, 0.55);
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    pointer-events: none;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
   // ── Header ──────────────────────────────────────────────────────────────
   &-head {
     display: flex;

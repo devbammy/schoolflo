@@ -608,11 +608,24 @@ const getReportCard = async (req, res) => {
       ? 'class'
       : 'arm';
 
+  // An admin may preview the card before publishing, drafts included. Nobody
+  // else: a teacher's preview would be a way round the publish step, and a
+  // family asking for one simply gets the published card.
+  const includeDrafts =
+    req.query.preview === 'true' && req.user.role === 'Admin';
+
   const reportCard = await generateReportCard(studentId, term, academicYear, {
     scope,
+    includeDrafts,
   });
   if (!reportCard)
-    return sendError(res, 404, 'No published results found for this term');
+    return sendError(
+      res,
+      404,
+      includeDrafts
+        ? 'No scores have been entered for this student this term'
+        : 'No published results found for this term',
+    );
 
   const student = await User.findById(studentId)
     .select('firstName lastName studentProfile avatar')
@@ -739,8 +752,11 @@ const getClassSummary = async (req, res) => {
   if (!term || !academicYear) {
     throw AppError.badRequest('Term and academicYear are required');
   }
+  // Admin-only route, so ?preview=true needs no role check here: drafts are
+  // the admin's to see before publishing.
   const summary = await summariseClass(classId, term, academicYear, {
     section: section || undefined,
+    includeDrafts: req.query.preview === 'true',
   });
   return sendSuccess(res, 200, 'Class summary', summary);
 };

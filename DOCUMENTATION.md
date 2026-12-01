@@ -130,7 +130,7 @@ schoolflo/
 │   │       ├── schoolTime.js      # school wall clock (staff attendance)
 │   │       ├── reconcilePayments.js
 │   │       └── ms.js
-│   └── tests/                     # 44 suites, 701 tests
+│   └── tests/                     # 45 suites, 710 tests
 │       ├── unit/                  # grading, validation, error handling
 │       ├── integration/           # real in-memory MongoDB
 │       └── setup/                 # one shared MongoDB, a database per suite
@@ -878,14 +878,23 @@ Base URL: `/api/v1`. All routes require a Bearer token unless marked Public.
 | POST   | `/`                           | Admin, Teacher (own subject) |
 | POST   | `/bulk`                       | Admin, Teacher (own subject) |
 | POST   | `/publish`                    | Admin                     |
-| GET    | `/report-card/:studentId`     | Admin, Teacher, own, own child |
-| GET    | `/class/:classId/summary`     | Admin (standings, `?section=` for one arm) |
+| GET    | `/report-card/:studentId`     | Admin, Teacher, own, own child (`?preview=true`: Admin only) |
+| GET    | `/class/:classId/summary`     | Admin (standings, `?section=` for one arm, `?preview=true` with drafts) |
 | GET    | `/class/:classId`             | Admin, Teacher (scoped)   |
 | GET    | `/student/:studentId/history` | Admin, Teacher, own, own child |
 | DELETE | `/:id`                        | Admin; Teacher (own scope, until published) |
 
 `POST /results/bulk` validates every row first and rejects the **whole batch**
 if any row is invalid — a half-applied set of scores is worse than none.
+
+**Previewing before publishing.** Report cards and standings are built from
+published results only, except that an admin may add `?preview=true` to
+either and see the drafts too, ranked as they stand. The report-card
+controller ignores the flag for every other role, so a teacher cannot read a
+card round the publish step and a family only ever gets the published one. A
+preview carries `preview: true` and `draftCount`; with drafts on it, the
+printed card is marked "PREVIEW — NOT PUBLISHED". The Report Card certificate
+PDF never previews.
 
 `DELETE /results/:id` removes a score filed for a student who does not take
 the subject. Saving cannot: blank rows are skipped, never written, so a 0 typed
@@ -1597,7 +1606,7 @@ VITE_API_URL=https://api.yourschool.ng/api/v1
 
 ```bash
 cd backend
-pnpm test              # 44 suites, 701 tests
+pnpm test              # 45 suites, 710 tests
 pnpm test:coverage
 ```
 

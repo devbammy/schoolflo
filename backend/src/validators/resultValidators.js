@@ -1,4 +1,4 @@
-const { body } = require('express-validator');
+const { body, query } = require('express-validator');
 const { SCORE_COMPONENTS } = require('../utils/scoreValidation');
 const {
   objectIdBody,
@@ -66,14 +66,27 @@ const publishResultRules = [
   academicYearBody(),
 ];
 
+// `preview` is honoured for an admin only (resultController), but its shape is
+// checked for everyone.
+const previewQuery = () =>
+  query('preview')
+    .optional()
+    .isIn(['true', 'false'])
+    .withMessage('preview must be true or false');
+
 const reportCardRules = [
   objectIdParam('studentId', 'Student id'),
   termQuery(),
   academicYearQuery(),
+  previewQuery(),
 ];
 
 const studentIdParamRules = [objectIdParam('studentId', 'Student id')];
 const classIdParamRules = [objectIdParam('classId', 'Class id')];
+const classSummaryRules = [
+  objectIdParam('classId', 'Class id'),
+  previewQuery(),
+];
 const resultIdParamRules = [objectIdParam('id', 'Result id')];
 
 module.exports = {
@@ -84,5 +97,6 @@ module.exports = {
   reportCardRules,
   studentIdParamRules,
   classIdParamRules,
+  classSummaryRules,
   resultIdParamRules,
 };

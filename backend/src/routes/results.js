@@ -20,6 +20,7 @@ const {
   reportCardRules,
   studentIdParamRules,
   classIdParamRules,
+  classSummaryRules,
   resultIdParamRules,
 } = require('../validators/resultValidators');
 
@@ -56,7 +57,7 @@ router.get(
   '/class/:classId/summary',
   protect,
   authorize('Admin'),
-  validate(classIdParamRules),
+  validate(classSummaryRules),
   getClassSummary,
 );
 router.get(
