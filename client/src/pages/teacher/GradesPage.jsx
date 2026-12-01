@@ -7,6 +7,7 @@ import {
   userService,
 } from '../../services/api';
 import toast from 'react-hot-toast';
+import RemoveScoreButton from '../../components/results/RemoveScoreButton';
 import useFeatureStore from '../../store/featureStore';
 import { gradeFor, scaleForLevel, hasScoreEntry } from '../../utils/grading';
 import {
@@ -37,6 +38,9 @@ export default function GradesPage() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  // Bumped to reload the class's scores. Saving never reloaded them, so a score
+  // just saved had no id here and could not be removed until the page was left.
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     Promise.all([classService.getAll(), subjectService.getAll()]).then(
@@ -73,7 +77,13 @@ export default function GradesPage() {
       })
       .catch(() => toast.error('Failed to load data'))
       .finally(() => setLoading(false));
-  }, [filters.class, filters.subject, filters.term, filters.academicYear]);
+  }, [
+    filters.class,
+    filters.subject,
+    filters.term,
+    filters.academicYear,
+    reloadKey,
+  ]);
 
   const setScore = (studentId, field, val) => {
     const cap = SCORE_CAPS[field];
@@ -126,6 +136,7 @@ export default function GradesPage() {
       toast.success(
         `${results.length} result${results.length === 1 ? '' : 's'} saved`,
       );
+      setReloadKey((k) => k + 1);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Save failed');
     } finally {
@@ -196,7 +207,8 @@ export default function GradesPage() {
           className="card__body"
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(min(180px, 100%), 1fr))',
+            gridTemplateColumns:
+              'repeat(auto-fill, minmax(min(180px, 100%), 1fr))',
             gap: 16,
           }}
         >
@@ -311,6 +323,7 @@ export default function GradesPage() {
                     ))}
                     <th style={{ textAlign: 'center' }}>Total /100</th>
                     <th style={{ textAlign: 'center' }}>Grade</th>
+                    <th aria-label="Remove" />
                   </tr>
                 </thead>
                 <tbody>
@@ -378,6 +391,32 @@ export default function GradesPage() {
                         </td>
                         <td style={{ textAlign: 'center' }}>
                           <span className={`grade grade-${c}`}>{g}</span>
+                        </td>
+                        <td style={{ textAlign: 'center' }}>
+                          {/* A published score is locked to teachers. */}
+                          {!existingResults[s._id]?.isPublished && (
+                            <RemoveScoreButton
+                              result={existingResults[s._id]}
+                              studentName={`${s.firstName} ${s.lastName}`}
+                              subjectName={
+                                subjects.find((x) => x._id === filters.subject)
+                                  ?.name
+                              }
+                              onRemoved={() => {
+                                // This row only: a reload would throw away
+                                // scores typed in other rows and not yet saved.
+                                // The boxes are cleared too, or the next save
+                                // would file the removed score again.
+                                const drop = (prev) => {
+                                  const next = { ...prev };
+                                  delete next[s._id];
+                                  return next;
+                                };
+                                setScores(drop);
+                                setExistingResults(drop);
+                              }}
+                            />
+                          )}
                         </td>
                       </tr>
                     );

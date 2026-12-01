@@ -198,6 +198,77 @@ const upsertResult = async (req, res) => {
   return sendSuccess(res, 200, 'Result saved successfully', { result });
 };
 
+// @desc    Remove one student's score in one subject
+// @route   DELETE /api/v1/results/:id
+// @access  Teacher (within their scope, until published), Admin
+//
+// For a score filed against a student who does not take the subject. Nothing
+// could remove one before: emptying the boxes only skips the row on save
+// (hasScoreEntry), so a 0 typed by mistake stayed on the report card for good,
+// an F that pulled the average down in a subject the child never sat.
+const deleteResult = async (req, res) => {
+  const result = await Result.findById(req.params.id)
+    .populate('subject', 'name')
+    .lean();
+  if (!result) throw AppError.notFound('Result not found');
+
+  const scopeDenied = await checkTeacherSubjectAccess(req.user, {
+    classId: result.class,
+    subjectId: result.subject?._id || result.subject,
+  });
+  if (scopeDenied) throw AppError.forbidden(scopeDenied);
+
+  // The same lock as editing: a published score may be on a card a family has
+  // already seen, so only an admin may take it off, with the audit trail.
+  if (result.isPublished && req.user.role !== 'Admin') {
+    throw AppError.forbidden(
+      'These results have been published and are locked. Ask an administrator to remove the score.',
+    );
+  }
+
+  await Result.deleteOne({ _id: result._id });
+
+  await audit.record(req, {
+    action: 'result.delete',
+    entity: 'Result',
+    entityId: result._id,
+    entityLabel: result.subject?.name,
+    subject: result.student,
+    changes: audit.diff(
+      {
+        ...result.scores,
+        totalScore: result.totalScore,
+        grade: result.grade,
+      },
+      {},
+    ),
+    meta: {
+      term: result.term,
+      academicYear: result.academicYear,
+      class: result.class,
+      wasPublished: Boolean(result.isPublished),
+    },
+  });
+
+  // A published score was in the subject's average, highest, lowest and every
+  // position in it, and in the student's CA tracker. Refresh both. A draft was
+  // in neither: publishing computes the statistics afresh.
+  if (result.isPublished) {
+    await computeClassStatistics(
+      result.class,
+      result.term,
+      result.academicYear,
+    );
+    await caTrackingService
+      .syncFromResults(result.student, result.academicYear)
+      .catch((err) =>
+        console.error(`CA tracker resync failed: ${err.message}`),
+      );
+  }
+
+  return sendSuccess(res, 200, 'Score removed', { id: result._id });
+};
+
 // @desc    Bulk upload results for an entire class/subject
 // @route   POST /api/v1/results/bulk
 // @access  Teacher, Admin
@@ -675,6 +746,7 @@ const getClassSummary = async (req, res) => {
 };
 
 module.exports = {
+  deleteResult,
   getClassSummary,
   upsertResult,
   bulkUpsertResults,

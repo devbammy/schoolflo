@@ -11,6 +11,7 @@ const {
   getClassResults,
   getStudentResultHistory,
   getClassSummary,
+  deleteResult,
 } = require('../controllers/resultController');
 const {
   upsertResultRules,
@@ -19,6 +20,7 @@ const {
   reportCardRules,
   studentIdParamRules,
   classIdParamRules,
+  resultIdParamRules,
 } = require('../validators/resultValidators');
 
 router.post(
@@ -69,6 +71,16 @@ router.get(
   protect,
   validate(studentIdParamRules),
   getStudentResultHistory,
+);
+
+// Remove a score filed for a student who does not take the subject. Teachers
+// within their scope until published; an admin at any time.
+router.delete(
+  '/:id',
+  protect,
+  authorize('Admin', 'Teacher'),
+  validate(resultIdParamRules),
+  deleteResult,
 );
 
 module.exports = router;

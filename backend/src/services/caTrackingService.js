@@ -88,6 +88,15 @@ class CATrackingService {
       trackers.push(tracker);
     }
 
+    // A subject with no published result left this year (a score removed as
+    // filed by mistake) loses its tracker. Without this the sync only ever
+    // rewrote trackers, so a removed score lived on in CA tracking.
+    await CATracker.deleteMany({
+      student: studentId,
+      academicYear,
+      subject: { $nin: Object.keys(subjectGroups) },
+    });
+
     return trackers;
   }
 

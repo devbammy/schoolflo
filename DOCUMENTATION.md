@@ -130,7 +130,7 @@ schoolflo/
 │   │       ├── schoolTime.js      # school wall clock (staff attendance)
 │   │       ├── reconcilePayments.js
 │   │       └── ms.js
-│   └── tests/                     # 43 suites, 695 tests
+│   └── tests/                     # 44 suites, 701 tests
 │       ├── unit/                  # grading, validation, error handling
 │       ├── integration/           # real in-memory MongoDB
 │       └── setup/                 # one shared MongoDB, a database per suite
@@ -871,7 +871,7 @@ Base URL: `/api/v1`. All routes require a Bearer token unless marked Public.
 | POST   | `/logout`                | Any    | Revokes this device                          |
 | POST   | `/logout-all`            | Any    | Revokes every device                         |
 
-### Results — `/results` (7 routes)
+### Results — `/results` (8 routes)
 
 | Method | Endpoint                      | Access                    |
 | ------ | ----------------------------- | ------------------------- |
@@ -882,9 +882,16 @@ Base URL: `/api/v1`. All routes require a Bearer token unless marked Public.
 | GET    | `/class/:classId/summary`     | Admin (standings, `?section=` for one arm) |
 | GET    | `/class/:classId`             | Admin, Teacher (scoped)   |
 | GET    | `/student/:studentId/history` | Admin, Teacher, own, own child |
+| DELETE | `/:id`                        | Admin; Teacher (own scope, until published) |
 
 `POST /results/bulk` validates every row first and rejects the **whole batch**
 if any row is invalid — a half-applied set of scores is worse than none.
+
+`DELETE /results/:id` removes a score filed for a student who does not take
+the subject. Saving cannot: blank rows are skipped, never written, so a 0 typed
+by mistake used to stay on the card as an F. A published score may only be
+removed by an admin; doing so recomputes the subject's class statistics and
+resyncs the student's CA tracker. Recorded as `result.delete`.
 
 ### Report remarks — `/report-remarks` and school details — `/school-settings`
 
@@ -1590,7 +1597,7 @@ VITE_API_URL=https://api.yourschool.ng/api/v1
 
 ```bash
 cd backend
-pnpm test              # 43 suites, 695 tests
+pnpm test              # 44 suites, 701 tests
 pnpm test:coverage
 ```
 

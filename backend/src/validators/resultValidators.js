@@ -74,6 +74,7 @@ const reportCardRules = [
 
 const studentIdParamRules = [objectIdParam('studentId', 'Student id')];
 const classIdParamRules = [objectIdParam('classId', 'Class id')];
+const resultIdParamRules = [objectIdParam('id', 'Result id')];
 
 module.exports = {
   scoreRules,
@@ -83,4 +84,5 @@ module.exports = {
   reportCardRules,
   studentIdParamRules,
   classIdParamRules,
+  resultIdParamRules,
 };

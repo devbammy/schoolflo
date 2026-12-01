@@ -23,6 +23,7 @@ import {
 
 import useFeatureStore from '../../store/featureStore';
 import ClassStandings from '../../components/results/ClassStandings';
+import RemoveScoreButton from '../../components/results/RemoveScoreButton';
 import {
   gradeFor,
   hasScoreEntry,
@@ -31,6 +32,14 @@ import {
 } from '../../utils/grading';
 
 const TERMS = ['First Term', 'Second Term', 'Third Term'];
+
+// The student column stays put while the subject columns scroll under it.
+const STICKY_CELL = {
+  position: 'sticky',
+  left: 0,
+  zIndex: 1,
+  background: 'var(--clr-surface)',
+};
 
 export default function ResultsAdminPage() {
   const gradeScales = useFeatureStore((s) => s.gradeScales);
@@ -194,11 +203,48 @@ export default function ResultsAdminPage() {
     }
   };
 
+  // The overview's columns: every subject assigned to the class AND every
+  // subject anyone has filed a score in. It used to be the assigned ones only,
+  // cut to the first six, so a class with eleven subjects showed six and an
+  // admin could not see (to check before publishing) the scores a teacher had
+  // entered in the rest. A class owner may enter any subject, assigned or not
+  // (canEnterScores), so "assigned" was never the whole picture.
+  const scoredSubjectIds = new Set();
+  const scoredSubjectInfo = {};
+  Object.values(results).forEach((bySubject) =>
+    Object.entries(bySubject).forEach(([subId, r]) => {
+      scoredSubjectIds.add(subId);
+      if (r.subject?._id) scoredSubjectInfo[subId] = r.subject;
+    }),
+  );
   const activeSubjects = filters.subject
     ? subjects.filter((s) => s._id === filters.subject)
-    : subjects.filter((s) =>
-        (s.classes || []).some((c) => (c._id || c) === filters.class),
-      );
+    : [
+        // The subjects list is A to Z from the server, so this keeps that order.
+        ...subjects.filter(
+          (s) =>
+            scoredSubjectIds.has(s._id) ||
+            (s.classes || []).some((c) => (c._id || c) === filters.class),
+        ),
+        // A score in a subject since deactivated still belongs on the page.
+        ...[...scoredSubjectIds]
+          .filter((id) => !subjects.some((s) => s._id === id))
+          .map((id) => ({ _id: id, ...scoredSubjectInfo[id] })),
+      ];
+
+  // Per subject: how many scores are in, and how many are still drafts.
+  const subjectCounts = {};
+  Object.values(results).forEach((bySubject) =>
+    Object.entries(bySubject).forEach(([subId, r]) => {
+      const c = (subjectCounts[subId] ||= { scored: 0, drafts: 0 });
+      c.scored += 1;
+      if (!r.isPublished) c.drafts += 1;
+    }),
+  );
+  const draftTotal = Object.values(subjectCounts).reduce(
+    (n, c) => n + c.drafts,
+    0,
+  );
 
   const publishedCount = students.filter((s) => {
     const r = results[s._id];
@@ -250,7 +296,8 @@ export default function ResultsAdminPage() {
           className="card__body"
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(min(160px, 100%), 1fr))',
+            gridTemplateColumns:
+              'repeat(auto-fill, minmax(min(160px, 100%), 1fr))',
             gap: 16,
           }}
         >
@@ -363,7 +410,9 @@ export default function ResultsAdminPage() {
           classId={filters.class}
           term={filters.term}
           academicYear={filters.academicYear}
-          sections={classes.find((c) => c._id === filters.class)?.sections || []}
+          sections={
+            classes.find((c) => c._id === filters.class)?.sections || []
+          }
         />
       )}
 
@@ -408,6 +457,7 @@ export default function ResultsAdminPage() {
                   <th style={{ textAlign: 'center' }}>Total</th>
                   <th style={{ textAlign: 'center' }}>Grade</th>
                   <th>Published</th>
+                  <th aria-label="Remove" />
                 </tr>
               </thead>
               <tbody>
@@ -490,6 +540,28 @@ export default function ResultsAdminPage() {
                           </span>
                         )}
                       </td>
+                      <td style={{ textAlign: 'center' }}>
+                        <RemoveScoreButton
+                          result={results[s._id]?.[filters.subject]}
+                          studentName={`${s.firstName} ${s.lastName}`}
+                          subjectName={
+                            subjects.find((x) => x._id === filters.subject)
+                              ?.name
+                          }
+                          onRemoved={() => {
+                            // This row only, so unsaved scores typed in other
+                            // rows survive. The boxes are cleared too, or the
+                            // next save would file the removed score again.
+                            const drop = (prev) => {
+                              const mine = { ...(prev[s._id] || {}) };
+                              delete mine[filters.subject];
+                              return { ...prev, [s._id]: mine };
+                            };
+                            setResults(drop);
+                            setScores(drop);
+                          }}
+                        />
+                      </td>
                     </tr>
                   );
                 })}
@@ -506,7 +578,12 @@ export default function ResultsAdminPage() {
               {classes.find((c) => c._id === filters.class)?.name}
             </span>
             <span style={{ fontSize: '0.875rem', color: 'var(--clr-text-3)' }}>
-              Select a subject above to enter scores
+              {scoredSubjectIds.size} subject
+              {scoredSubjectIds.size === 1 ? '' : 's'} with scores
+              {draftTotal > 0
+                ? ` · ${draftTotal} score${draftTotal === 1 ? '' : 's'} not yet published`
+                : ''}
+              {' · '}select a subject above to enter scores
             </span>
           </div>
           <div
@@ -517,15 +594,37 @@ export default function ResultsAdminPage() {
               <thead>
                 <tr>
                   <th>#</th>
-                  <th>Student</th>
-                  {activeSubjects.slice(0, 6).map((s) => (
-                    <th
-                      key={s._id}
-                      style={{ textAlign: 'center', minWidth: 80 }}
-                    >
-                      {s.code}
-                    </th>
-                  ))}
+                  {/* Pinned, so the name stays in view while a class with a
+                      dozen subjects scrolls sideways. */}
+                  <th style={STICKY_CELL}>Student</th>
+                  {activeSubjects.map((s) => {
+                    const c = subjectCounts[s._id];
+                    return (
+                      <th
+                        key={s._id}
+                        title={s.name}
+                        style={{ textAlign: 'center', minWidth: 80 }}
+                      >
+                        {s.code || s.name}
+                        <div
+                          style={{
+                            fontSize: '0.7rem',
+                            fontWeight: 400,
+                            whiteSpace: 'nowrap',
+                            color: c?.drafts
+                              ? 'var(--clr-warning)'
+                              : 'var(--clr-text-3)',
+                          }}
+                        >
+                          {!c
+                            ? 'no scores'
+                            : c.drafts
+                              ? `${c.drafts} draft`
+                              : `${c.scored} published`}
+                        </div>
+                      </th>
+                    );
+                  })}
                   <th style={{ textAlign: 'center' }}>Avg</th>
                   <th>Status</th>
                   <th>Actions</th>
@@ -545,15 +644,15 @@ export default function ResultsAdminPage() {
                   const anyPublished = Object.values(studentResults).some(
                     (r) => r.isPublished,
                   );
+                  // Judged on the scores this student has, not on every column:
+                  // a student who does not take French is not "Partial" for it.
+                  const own = Object.values(studentResults);
                   const allPublished =
-                    activeSubjects.length > 0 &&
-                    activeSubjects.every(
-                      (s) => studentResults[s._id]?.isPublished,
-                    );
+                    own.length > 0 && own.every((r) => r.isPublished);
                   return (
                     <tr key={st._id}>
                       <td style={{ color: 'var(--clr-text-3)' }}>{i + 1}</td>
-                      <td>
+                      <td style={STICKY_CELL}>
                         <div style={{ fontWeight: 600 }}>
                           {st.firstName} {st.lastName}
                         </div>
@@ -566,7 +665,7 @@ export default function ResultsAdminPage() {
                           {st.studentProfile?.admissionNumber}
                         </div>
                       </td>
-                      {activeSubjects.slice(0, 6).map((sub) => {
+                      {activeSubjects.map((sub) => {
                         const r = studentResults[sub._id];
                         const g = r ? gradeOf(r.totalScore) : null;
                         return (
@@ -634,7 +733,9 @@ export default function ResultsAdminPage() {
                             ? 'Published'
                             : anyPublished
                               ? 'Partial'
-                              : 'Draft'}
+                              : own.length
+                                ? 'Draft'
+                                : 'No scores'}
                         </span>
                       </td>
                       <td>

@@ -217,6 +217,11 @@ correction as a transfer. See [Known gaps](DOCUMENTATION.md#17-known-gaps).
   send every student in the class and file a 0 for each blank, so a student
   who does not take an optional subject got an F in it on their report card.
   `hasScoreEntry` in `client/src/utils/grading.js` decides who is sent.
+  **Emptying the boxes therefore cannot remove a score**; `DELETE
+  /results/:id` (`RemoveScoreButton`) does, for a teacher within their scope
+  until published and an admin at any time. Removing a published score
+  recomputes the class statistics and resyncs the CA tracker, which now drops
+  a subject with no published result left.
 - The grade preview while typing uses `gradeScales` from `GET /config`, picked
   by the class's level (`scaleForLevel`), never a ladder written in the page. Both score-entry pages used to carry one.
 - `bulkWrite` bypasses `pre('save')`, which is why `utils/scoreValidation.js`
@@ -553,7 +558,7 @@ one shared underline read as broken.
 
 ## Testing
 
-`pnpm test` — 43 suites, 695 tests, Jest, `maxWorkers: 1`. The integration
+`pnpm test` — 44 suites, 701 tests, Jest, `maxWorkers: 1`. The integration
 suites need a MongoDB binary (`mongodb-memory-server` fetches it on first run)
 and take from about three minutes to ten on a slow machine, mostly bcrypt at
 cost 12. Tests that exercise failures log to the console by design, so judge a

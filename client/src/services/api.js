@@ -191,8 +191,7 @@ export const userService = {
   issueLoginSlip: (id) => api.post(`/users/${id}/login-slip`),
   // A student's results access: { mode: 'auto' | 'open' | 'withheld', note }.
   getResultsAccess: (id) => api.get(`/users/${id}/results-access`),
-  setResultsAccess: (id, data) =>
-    api.put(`/users/${id}/results-access`, data),
+  setResultsAccess: (id, data) => api.put(`/users/${id}/results-access`, data),
   delete: (id) => api.delete(`/users/${id}`),
   uploadAvatar: (id, file) => {
     const form = new FormData();
@@ -265,6 +264,7 @@ export const resultService = {
   getClassResults: (classId, params) =>
     api.get(`/results/class/${classId}`, { params }),
   getHistory: (studentId) => api.get(`/results/student/${studentId}/history`),
+  remove: (id) => api.delete(`/results/${id}`),
 };
 
 export const feeService = {
