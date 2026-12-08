@@ -260,7 +260,7 @@ const generateReportCard = async (
       }),
       attendanceFor(studentId, term, academicYear),
       ReportRemark.findOne({ student: studentId, term, academicYear })
-        .select('behaviour teacherComment')
+        .select('behaviour teacherComment headComment daysPresent daysAbsent')
         .lean(),
       nextTermAfter(term, academicYear),
       term === TERMS.THIRD
@@ -279,7 +279,7 @@ const generateReportCard = async (
     cumulative,
     gradeScale: GRADE_SCALES[scaleKey],
     scaleKey,
-    attendance,
+    attendance: attendanceOnCard(remark, attendance),
     behaviour: remark?.behaviour || null,
     teacherComment: remark?.teacherComment || null,
     nextTerm,
@@ -302,7 +302,10 @@ const generateReportCard = async (
       grade: grading.grade,
       remark: grading.remark,
       gradeLabel: `${grading.grade} (${grading.remark})`,
-      principalComment: HEAD_COMMENTS[grading.grade] || '',
+      // Written by an admin on the Report Remarks page, never generated: the
+      // school asked for the head's comment to be the head's own. It used to
+      // be HEAD_COMMENTS[grade], the same sentence for every A1 in the school.
+      principalComment: remark?.headComment || '',
       headCommentLabel: HEAD_COMMENT_LABELS[scaleKey],
     },
   };
@@ -349,6 +352,21 @@ const attendanceFor = async (studentId, term, academicYear) => {
     daysPresent: summary.Present + summary.Late,
     daysAbsent: summary.Absent + summary.Excused,
   };
+};
+
+/**
+ * The days the card prints: what the form teacher entered on the Report
+ * Remarks page, each figure on its own, and the register's count for a figure
+ * they left blank. The school asked for the teacher to enter them: a school
+ * that keeps its register on paper never filled the portal's, so the boxes
+ * printed empty. Null when neither has anything, so the card prints blanks.
+ */
+const attendanceOnCard = (remark, register) => {
+  const entered = (n) => (Number.isInteger(n) ? n : undefined);
+  const daysPresent = entered(remark?.daysPresent) ?? register?.daysPresent;
+  const daysAbsent = entered(remark?.daysAbsent) ?? register?.daysAbsent;
+  if (daysPresent === undefined && daysAbsent === undefined) return null;
+  return { daysPresent: daysPresent ?? null, daysAbsent: daysAbsent ?? null };
 };
 
 // "2024/2025" → "2025/2026"
@@ -524,7 +542,6 @@ const summariseCumulative = (classRows, studentId, terms, level) => {
       remark: grading.remark,
       position: self ? positions.get(self) : null,
       totalStudentsInClass: ranked.length,
-      principalComment: HEAD_COMMENTS[grading.grade] || '',
     },
   };
 };

@@ -11,6 +11,33 @@ const audit = require('../services/auditService');
 
 const IMAGES = ['logo', 'signature'];
 
+/**
+ * What the image actually is, from its first bytes, or null if it is neither
+ * PNG nor JPEG.
+ *
+ * Only those two, because the downloaded report card is drawn by pdfkit, which
+ * reads nothing else. The upload used to accept WebP and GIF (it shares the
+ * avatar uploader), and pdfkit's failure is caught so the PDF still renders:
+ * the school's logo showed on screen and silently vanished from every printed
+ * card. The bytes decide, not the browser's declared type, which is only what
+ * the file was named.
+ */
+const printableType = (buffer) => {
+  if (!buffer || buffer.length < 4) return null;
+  if (
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47
+  ) {
+    return 'image/png';
+  }
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  return null;
+};
+
 const describe = (settings) => ({
   address: settings.address || '',
   email: settings.email || '',
@@ -71,13 +98,20 @@ const uploadImage = async (req, res) => {
   if (!IMAGES.includes(image)) throw AppError.notFound('Not found');
   if (!req.file) throw AppError.badRequest('Attach an image file.');
 
+  const contentType = printableType(req.file.buffer);
+  if (!contentType) {
+    throw AppError.badRequest(
+      'Upload a PNG or JPEG image. Other formats (WebP, GIF) cannot be printed on the report card.',
+    );
+  }
+
   await SchoolSettings.updateOne(
     { key: 'school' },
     {
       $set: {
         [image]: {
           data: req.file.buffer,
-          contentType: req.file.mimetype,
+          contentType,
           updatedAt: new Date(),
         },
         updatedBy: req.user._id,
@@ -90,7 +124,7 @@ const uploadImage = async (req, res) => {
     action: `school.${image}`,
     entity: 'SchoolSettings',
     entityLabel: image === 'logo' ? 'School logo' : "Head's signature",
-    meta: { contentType: req.file.mimetype, bytes: req.file.size },
+    meta: { contentType, bytes: req.file.size },
   });
 
   return sendSuccess(

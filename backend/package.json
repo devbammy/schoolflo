@@ -23,7 +23,11 @@
     "migrate:enrolments": "node src/utils/migrateEnrolments.js",
     "migrate:enrolments:apply": "node src/utils/migrateEnrolments.js --apply",
     "migrate:grades": "node src/utils/regradeResults.js",
-    "migrate:grades:apply": "node src/utils/regradeResults.js --apply"
+    "migrate:grades:apply": "node src/utils/regradeResults.js --apply",
+    "migrate:class-levels": "node src/utils/fixClassLevels.js",
+    "migrate:class-levels:apply": "node src/utils/fixClassLevels.js --apply",
+    "migrate:stray-results": "node src/utils/removeStrayResults.js",
+    "migrate:stray-results:apply": "node src/utils/removeStrayResults.js --apply"
   },
   "dependencies": {
     "@agendajs/mongo-backend": "^4.0.3",

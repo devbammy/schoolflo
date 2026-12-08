@@ -136,3 +136,61 @@ describe('cast errors', () => {
     expect(res.body.message).not.toMatch(/object Object/);
   });
 });
+
+// The level picks the grading scale. The class form defaulted to JSS, so
+// Basic classes saved without touching it were graded on the college scale.
+describe('a level that contradicts the class name', () => {
+  it('refuses a Basic class saved as JSS', async () => {
+    const res = await request(app)
+      .post('/classes')
+      .send(jss1({ name: 'Basic 1', level: 'JSS' }));
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/must be Primary/);
+  });
+
+  it('accepts nursery and Basic classes as Primary', async () => {
+    for (const name of ['Pre-Nursery', 'KG 1', 'Basic 5']) {
+      const res = await request(app)
+        .post('/classes')
+        .send(jss1({ name, level: 'Primary' }));
+      expect(res.status).toBe(201);
+    }
+  });
+
+  it('refuses a JSS class moved to Primary, but not to College', async () => {
+    const created = await request(app).post('/classes').send(jss1());
+    const id = created.body.data.class._id;
+
+    const primary = await request(app)
+      .put(`/classes/${id}`)
+      .send({ level: 'Primary' });
+    expect(primary.status).toBe(400);
+
+    // Same scale, so no contradiction.
+    const college = await request(app)
+      .put(`/classes/${id}`)
+      .send({ level: 'College' });
+    expect(college.status).toBe(200);
+  });
+
+  it('leaves a name it cannot read to the level chosen', async () => {
+    const res = await request(app)
+      .post('/classes')
+      .send(jss1({ name: 'Gold House', level: 'Primary' }));
+    expect(res.status).toBe(201);
+  });
+});
+
+describe('migrate:class-levels', () => {
+  const { correctedLevel } = require('../../src/utils/fixClassLevels');
+
+  it('moves only a recognised class on the wrong scale', () => {
+    expect(correctedLevel({ name: 'Basic 1', level: 'JSS' })).toBe('Primary');
+    expect(correctedLevel({ name: 'KG 2', level: 'College' })).toBe('Primary');
+    expect(correctedLevel({ name: 'SS 1', level: 'Primary' })).toBe('SS');
+    expect(correctedLevel({ name: 'Basic 3', level: 'Primary' })).toBeNull();
+    expect(correctedLevel({ name: 'JSS 2', level: 'College' })).toBeNull();
+    expect(correctedLevel({ name: 'Gold', level: 'JSS' })).toBeNull();
+  });
+});

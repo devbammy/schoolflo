@@ -227,12 +227,10 @@ class PDFService {
             });
         };
         const col = width / 4;
-        const className = [
-          student.studentProfile?.class?.name,
-          summary.section || student.studentProfile?.section,
-        ]
-          .filter(Boolean)
-          .join(' ');
+        // Class and arm are separate fields, as the school asked: "JSS 1 A"
+        // in one box read as a class called "JSS 1 A".
+        const className = student.studentProfile?.class?.name || '';
+        const arm = summary.section || student.studentProfile?.section || '';
         const rows = [
           [
             [
@@ -244,7 +242,8 @@ class PDFService {
             ['TERM', term, 1],
           ],
           [
-            ['CLASS', className, 2],
+            ['CLASS', className, 1],
+            ['ARM', arm, 1],
             ['GENDER', student.studentProfile?.gender || '', 1],
             ['LEARNERS IN CLASS', summary.totalStudentsInClass, 1],
           ],
@@ -262,14 +261,9 @@ class PDFService {
           [
             ['DAYS PRESENT', card.attendance?.daysPresent ?? '', 1],
             ['DAYS ABSENT', card.attendance?.daysAbsent ?? '', 1],
-            [
-              'POSITION',
-              summary.overallPosition
-                ? `${ordinal(summary.overallPosition)} of ${summary.totalStudentsInClass}`
-                : '',
-              1,
-            ],
-            ['RESULT TYPE', 'Exam', 1],
+            // No overall position on the card: the school asked for it to
+            // come off. Subject positions (PST) stay in the table.
+            ['RESULT TYPE', 'Exam', 2],
           ],
         ];
         rows.forEach((row) => {
@@ -292,7 +286,8 @@ class PDFService {
           ['TOTAL', '100 %', 32],
           ['GRADE', '', 28],
           ['COMMENT', '', 48],
-          ['POS.', '', 22],
+          // The subject position, which the school's cards head "PST".
+          ['PST', '', 22],
         ];
         if (withCumulative) {
           heads.push(

@@ -3,6 +3,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Eye, EyeOff, Lock, School, UserRound } from 'lucide-react';
 import toast from 'react-hot-toast';
 import useAuthStore from '../../store/authStore';
+import useFeatureStore from '../../store/featureStore';
+import SchoolMark from '../../components/common/SchoolMark';
 
 const ROLE_REDIRECTS = {
   Admin: '/admin',
@@ -18,6 +20,10 @@ export default function LoginPage() {
   const [showPass, setShowPass] = useState(false);
   const { login, isLoading, error } = useAuthStore();
   const navigate = useNavigate();
+  // The school's own name and logo (SCHOOL_NAME, School Details), shown
+  // before anyone signs in; the product name only when neither is set.
+  const schoolName = useFeatureStore((s) => s.school?.name) || 'SchoolPortal';
+  const hasLogo = useFeatureStore((s) => Boolean(s.school?.logoPath));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -50,14 +56,19 @@ export default function LoginPage() {
                 width: 48,
                 height: 48,
                 borderRadius: 12,
-                background: 'rgba(255,255,255,0.15)',
+                background: hasLogo ? '#fff' : 'rgba(255,255,255,0.15)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 backdropFilter: 'blur(8px)',
+                flexShrink: 0,
+                overflow: 'hidden',
               }}
             >
-              <School size={26} color="#fff" />
+              <SchoolMark
+                size={40}
+                fallback={<School size={26} color="#fff" />}
+              />
             </div>
             <span
               style={{
@@ -67,7 +78,7 @@ export default function LoginPage() {
                 color: '#fff',
               }}
             >
-              SchoolPortal
+              {schoolName}
             </span>
           </div>
 
@@ -173,13 +184,18 @@ export default function LoginPage() {
                   width: 36,
                   height: 36,
                   borderRadius: 10,
-                  background: 'var(--clr-primary)',
+                  background: hasLogo ? 'transparent' : 'var(--clr-primary)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
+                  flexShrink: 0,
+                  overflow: 'hidden',
                 }}
               >
-                <School size={18} color="#fff" />
+                <SchoolMark
+                  size={36}
+                  fallback={<School size={18} color="#fff" />}
+                />
               </div>
               <span
                 style={{
@@ -187,9 +203,10 @@ export default function LoginPage() {
                   fontWeight: 700,
                   fontSize: '1rem',
                   color: 'var(--clr-text-1)',
+                  minWidth: 0,
                 }}
               >
-                SchoolPortal
+                {schoolName}
               </span>
             </div>
             <h2

@@ -283,3 +283,69 @@ describe('the class standings', () => {
     });
   });
 });
+
+describe("the head's comment and the days present", () => {
+  it("are the admin's to write, and a teacher's save carrying one is refused", async () => {
+    const teacher = await save([
+      { student: String(pupilA._id), headComment: 'Words for the head' },
+    ]);
+    expect(teacher.status).toBe(403);
+    expect(await ReportRemark.countDocuments()).toBe(0);
+
+    const byAdmin = await save(
+      [{ student: String(pupilA._id), headComment: 'A promising start.' }],
+      admin,
+    );
+    expect(byAdmin.status).toBe(200);
+
+    const asAdmin = await read({}, admin);
+    expect(asAdmin.body.data.canWriteHeadComment).toBe(true);
+    const row = asAdmin.body.data.students.find(
+      (s) => String(s._id) === String(pupilA._id),
+    );
+    expect(row.headComment).toBe('A promising start.');
+
+    // The teacher's page never sees the column.
+    const asTeacher = await read();
+    expect(asTeacher.body.data.canWriteHeadComment).toBe(false);
+    expect(asTeacher.body.data.students[0]).not.toHaveProperty('headComment');
+  });
+
+  it('offers the admin the old automatic comment as a suggestion only', async () => {
+    await Result.create({
+      student: pupilA._id,
+      class: jss3._id,
+      subject: maths._id,
+      term: TERM,
+      academicYear: YEAR,
+      scores: { ca1: 10, ca2: 10, classWork: 10, project: 10, exam: 55 },
+    });
+
+    const res = await read({}, admin);
+    const row = res.body.data.students.find(
+      (s) => String(s._id) === String(pupilA._id),
+    );
+    // 95 is A1 on the college scale.
+    expect(row.suggestedHeadComment).toBe('AN EXCELLENT RESULT, KEEP IT UP');
+    expect(row.headComment).toBe('');
+  });
+
+  it('take days from the form teacher, 0 included, and clear them on empty', async () => {
+    const res = await save([
+      { student: String(pupilA._id), daysPresent: 61, daysAbsent: 0 },
+    ]);
+    expect(res.status).toBe(200);
+    let saved = await ReportRemark.findOne({ student: pupilA._id }).lean();
+    expect(saved).toMatchObject({ daysPresent: 61, daysAbsent: 0 });
+
+    await save([{ student: String(pupilA._id), daysPresent: '' }]);
+    saved = await ReportRemark.findOne({ student: pupilA._id }).lean();
+    expect(saved.daysPresent).toBeUndefined();
+    expect(saved.daysAbsent).toBe(0);
+  });
+
+  it('refuses days that are not whole numbers from 0', async () => {
+    const res = await save([{ student: String(pupilA._id), daysAbsent: -2 }]);
+    expect(res.status).toBe(400);
+  });
+});

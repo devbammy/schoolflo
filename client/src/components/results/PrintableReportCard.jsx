@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { Printer } from 'lucide-react';
 import { useReactToPrint } from 'react-to-print';
 import useFeatureStore from '../../store/featureStore';
-import api from '../../services/api';
+import { schoolLogoUrl } from '../common/SchoolMark';
 import './PrintableReportCard.scss';
 
 /**
@@ -113,18 +113,14 @@ export default function PrintableReportCard({ card, term, academicYear }) {
   );
   const withCumulative = Boolean(cumulative) && term !== 'First Term';
 
-  const className = [
-    student.studentProfile?.class?.name,
-    summary.section || student.studentProfile?.section,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  // Class and arm in separate fields, as the school asked; one box holding
+  // "JSS 1 A" read as a class of that name.
+  const className = student.studentProfile?.class?.name || '';
+  const arm = summary.section || student.studentProfile?.section || '';
 
   // The logo is served by the API (a path under it, versioned by upload); the
   // head's signature comes inside the card itself and has no URL.
-  const logoUrl = school.logoPath
-    ? `${api.defaults.baseURL}${school.logoPath}`
-    : null;
+  const logoUrl = schoolLogoUrl(school);
   const logo = logoUrl ? (
     <img className="rc-logo" src={logoUrl} alt="" />
   ) : (
@@ -175,9 +171,8 @@ export default function PrintableReportCard({ card, term, academicYear }) {
             <Field label="SESSION">{session(academicYear)}</Field>
             <Field label="TERM">{term}</Field>
 
-            <Field label="CLASS" wide>
-              {className}
-            </Field>
+            <Field label="CLASS">{className}</Field>
+            <Field label="ARM">{arm}</Field>
             <Field label="GENDER">{student.studentProfile?.gender}</Field>
             <Field label="LEARNERS IN CLASS">
               {summary.totalStudentsInClass}
@@ -202,12 +197,11 @@ export default function PrintableReportCard({ card, term, academicYear }) {
 
             <Field label="DAYS PRESENT">{card?.attendance?.daysPresent}</Field>
             <Field label="DAYS ABSENT">{card?.attendance?.daysAbsent}</Field>
-            <Field label="POSITION">
-              {summary.overallPosition
-                ? `${ordinal(summary.overallPosition)} of ${summary.totalStudentsInClass}`
-                : ''}
+            {/* No overall position: the school asked for it to come off
+                the card. Each subject keeps its own (PST) in the table. */}
+            <Field label="RESULT TYPE" wide>
+              Exam
             </Field>
-            <Field label="RESULT TYPE">Exam</Field>
           </div>
 
           {/* ── Scores ────────────────────────────────────────────────── */}
@@ -241,7 +235,7 @@ export default function PrintableReportCard({ card, term, academicYear }) {
                 </th>
                 <th>GRADE</th>
                 <th>COMMENT</th>
-                <th>POS.</th>
+                <th title="Position in the subject">PST</th>
                 {withCumulative && (
                   <>
                     <th>OBTAINABLE SCORE</th>

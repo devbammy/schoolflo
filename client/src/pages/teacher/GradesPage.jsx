@@ -9,7 +9,12 @@ import {
 import toast from 'react-hot-toast';
 import RemoveScoreButton from '../../components/results/RemoveScoreButton';
 import useFeatureStore from '../../store/featureStore';
-import { gradeFor, scaleForLevel, hasScoreEntry } from '../../utils/grading';
+import {
+  gradeFor,
+  scaleForLevel,
+  hasScoreEntry,
+  subjectTakenIn,
+} from '../../utils/grading';
 import {
   getCurrentAcademicYear,
   generateAcademicYearOptions,
@@ -214,7 +219,20 @@ export default function GradesPage() {
         >
           {[
             ['class', 'Class', classes, 'name'],
-            ['subject', 'Subject', subjects, 'name'],
+            // Only what the chosen class takes; the server refuses the rest.
+            [
+              'subject',
+              'Subject',
+              filters.class
+                ? subjects.filter((s) =>
+                    subjectTakenIn(
+                      s,
+                      classes.find((c) => c._id === filters.class),
+                    ),
+                  )
+                : subjects,
+              'name',
+            ],
           ].map(([key, label, opts, nameKey]) => (
             <div className="form-group" key={key} style={{ marginBottom: 0 }}>
               <label>{label}</label>

@@ -305,7 +305,7 @@ describe('the results email', () => {
     const { html } = enqueueEmail.mock.calls[0][0];
     expect(html).toMatch(/paid in full/);
     expect(html).toMatch(/45,000/);
-    expect(html).not.toMatch(/Class Position|71/);
+    expect(html).not.toMatch(/Overall Grade|71/);
   });
 
   it('sends the usual email, scores included, once fees are paid', async () => {
@@ -314,7 +314,9 @@ describe('the results email', () => {
     await notifyParentsOfResults([student._id], FIRST, YEAR);
 
     const { html } = enqueueEmail.mock.calls[0][0];
-    expect(html).toMatch(/Class Position/);
+    expect(html).toMatch(/Overall Grade/);
+    // The school took the class position off the card, and so off the email.
+    expect(html).not.toMatch(/Class Position/);
   });
 });
 
@@ -422,7 +424,7 @@ describe('an admin setting one student’s results access', () => {
 
     const { html } = enqueueEmail.mock.calls.at(-1)[0];
     expect(html).toMatch(/contact the school office/);
-    expect(html).not.toMatch(/Class Position|outstanding balance/);
+    expect(html).not.toMatch(/Overall Grade|outstanding balance/);
   });
 
   it('only one setting is ever stored', async () => {

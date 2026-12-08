@@ -84,10 +84,8 @@ export default function ParentResults() {
         <div className="card">
           <div className="card__header">
             <span className="card__title">Report Card — {term}</span>
-            <span className="badge badge--info">
-              Position: {reportCard.summary?.overallPosition}/
-              {reportCard.summary?.totalStudentsInClass}
-            </span>
+            {/* No overall position in the heading: the school took it off
+                the card and the results pages alike. */}
           </div>
           <div
             className="table-wrapper"

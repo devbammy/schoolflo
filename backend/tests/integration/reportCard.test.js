@@ -170,13 +170,12 @@ describe('the header figures, within the arm', () => {
     expect(mathsRow.position).toBe(2);
   });
 
-  it("gives the head's comment for the grade, with the primary label", async () => {
+  // The school asked for the head's comment to be written, not generated.
+  it("prints no head's comment until an admin writes one, with the primary label", async () => {
     const card = await generateReportCard(top._id, FIRST, YEAR);
 
     expect(card.summary.grade).toBe('A1');
-    expect(card.summary.principalComment).toBe(
-      'AN EXCELLENT RESULT, KEEP IT UP',
-    );
+    expect(card.summary.principalComment).toBe('');
     expect(card.summary.headCommentLabel).toMatch(/HEAD TEACHER/);
   });
 });
@@ -190,9 +189,6 @@ describe('the college card', () => {
 
     expect(card.scaleKey).toBe('college');
     expect(card.summary.grade).toBe('C5');
-    expect(card.summary.principalComment).toBe(
-      'GOOD RESULT, THERE IS ROOM FOR IMPROVEMENT',
-    );
     expect(card.summary.headCommentLabel).toMatch(/HEAD OF SCHOOL/);
   });
 });
@@ -253,6 +249,67 @@ describe('attendance, behaviour and comments', () => {
       neatness: 'Excellent',
     });
     expect(card.teacherComment).toBe('Well behaved. Keep it up');
+  });
+
+  it("prints the head's comment the admin wrote, word for word", async () => {
+    const s = await makeStudent(basic1, 'A');
+    await score(s, basic1, maths, FIRST, 95);
+    await ReportRemark.create({
+      student: s._id,
+      class: basic1._id,
+      term: FIRST,
+      academicYear: YEAR,
+      headComment: 'A brilliant term. Lead the class in reading.',
+    });
+
+    const card = await generateReportCard(s._id, FIRST, YEAR);
+
+    expect(card.summary.principalComment).toBe(
+      'A brilliant term. Lead the class in reading.',
+    );
+  });
+
+  it("prefers the teacher's count of days to the register, figure by figure", async () => {
+    const s = await makeStudent(basic1, 'A');
+    await score(s, basic1, maths, FIRST, 70);
+    await Attendance.create({
+      student: s._id,
+      class: basic1._id,
+      date: new Date(Date.UTC(2024, 9, 1)),
+      status: 'Absent',
+      term: FIRST,
+      academicYear: YEAR,
+      markedBy: staff._id,
+    });
+    await ReportRemark.create({
+      student: s._id,
+      class: basic1._id,
+      term: FIRST,
+      academicYear: YEAR,
+      daysPresent: 58,
+    });
+
+    const card = await generateReportCard(s._id, FIRST, YEAR);
+
+    // Present from the teacher; absent, left blank, from the register.
+    expect(card.attendance).toEqual({ daysPresent: 58, daysAbsent: 1 });
+  });
+
+  it('prints the days a teacher entered with no register at all', async () => {
+    const s = await makeStudent(basic1, 'A');
+    await score(s, basic1, maths, FIRST, 70);
+    await ReportRemark.create({
+      student: s._id,
+      class: basic1._id,
+      term: FIRST,
+      academicYear: YEAR,
+      daysPresent: 60,
+      daysAbsent: 0,
+    });
+
+    const card = await generateReportCard(s._id, FIRST, YEAR);
+
+    expect(card.attendance).toEqual({ daysPresent: 60, daysAbsent: 0 });
   });
 });
 

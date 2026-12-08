@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { query } = require('express-validator');
+const { body, query } = require('express-validator');
 const { protect } = require('../middleware/auth');
 const { authorize } = require('../middleware/rbac');
 const validate = require('../middleware/validate');
@@ -18,6 +18,7 @@ const {
   deleteUser,
   uploadUserAvatar,
   getStudentsInClass,
+  moveStudentsToSection,
 } = require('../controllers/userController');
 const {
   updateUserRules,
@@ -25,6 +26,7 @@ const {
   resultsAccessRules,
 } = require('../validators/academicValidators');
 const {
+  objectIdBody,
   objectIdParam,
   paginationQuery,
   sortQuery,
@@ -66,6 +68,27 @@ router.get(
   authorize('Admin', 'Teacher'),
   validate([objectIdParam('classId', 'Class id')]),
   getStudentsInClass,
+);
+
+// Move students between arms of their class. Above '/:id' like the others.
+router.post(
+  '/move-section',
+  protect,
+  authorize('Admin'),
+  validate([
+    objectIdBody('class', 'Class'),
+    body('section')
+      .isString()
+      .trim()
+      .notEmpty()
+      .withMessage('Choose the arm to move them to.')
+      .isLength({ max: 30 }),
+    body('students')
+      .isArray({ min: 1, max: 500 })
+      .withMessage('Choose at least one student.'),
+    body('students.*').isMongoId().withMessage('A student id is not valid.'),
+  ]),
+  moveStudentsToSection,
 );
 
 router.get(

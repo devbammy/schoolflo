@@ -5,6 +5,7 @@ const { checkStudentAccess } = require('../utils/studentAccess');
 const {
   canEnterScores,
   getVisibleSubjectIds,
+  assertSubjectOffered,
 } = require('../utils/teacherScope');
 const { inClassDuring } = require('../utils/enrolment');
 const { parentsOfStudent } = require('../utils/parentLookup');
@@ -107,6 +108,10 @@ const upsertResult = async (req, res) => {
     subjectId: subject,
   });
   if (scopeDenied) return sendError(res, 403, scopeDenied);
+
+  // For everyone, admins included: a subject the class does not take has no
+  // place on its report cards.
+  await assertSubjectOffered(subject, classId);
 
   const studentUser = await User.findById(student);
   if (!studentUser || studentUser.role !== 'Student') {
@@ -284,6 +289,9 @@ const bulkUpsertResults = async (req, res) => {
     subjectId: subject,
   });
   if (scopeDenied) return sendError(res, 403, scopeDenied);
+
+  // Admins included; see assertSubjectOffered.
+  await assertSubjectOffered(subject, classId);
 
   // bulkWrite does not run Mongoose validators, so the schema's min/max on
   // the score fields never fires on this path. Validate every row up front
@@ -524,8 +532,9 @@ const notifyParentsOfResults = async (studentIds, term, academicYear) => {
         continue;
       }
 
-      const { average, overallPosition, totalStudentsInClass } =
-        reportCard.summary;
+      // No class position: the school took it off the card, so the email
+      // announcing the card does not carry it either.
+      const { average, gradeLabel } = reportCard.summary;
 
       // A parent the portal would refuse the result to must not be emailed
       // the average and position instead. They are told it is ready, and what
@@ -562,7 +571,7 @@ const notifyParentsOfResults = async (studentIds, term, academicYear) => {
             term,
             academicYear,
             average,
-            position: `${overallPosition} of ${totalStudentsInClass}`,
+            grade: gradeLabel,
             loginUrl: `${clientUrl()}/login`,
           }),
         });

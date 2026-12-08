@@ -124,11 +124,6 @@ export default function StudentResults() {
                 color: gradeColor(summary.grade),
               },
               {
-                label: 'Class Position',
-                value: `${summary.overallPosition} / ${summary.totalStudentsInClass}`,
-                color: '#1A4FAB',
-              },
-              {
                 label: 'Subjects',
                 value: summary.totalSubjects,
                 color: '#0891B2',
@@ -175,7 +170,9 @@ export default function StudentResults() {
             ))}
           </div>
 
-          {/* Principal's Comment */}
+          {/* The head's comment, written by an admin; nothing shown until
+              one is (it is no longer generated from the grade). */}
+          {summary.principalComment && (
           <div
             className="card"
             style={{
@@ -207,6 +204,7 @@ export default function StudentResults() {
               </p>
             </div>
           </div>
+          )}
 
           {/* Results Table */}
           <div className="card">
@@ -235,7 +233,12 @@ export default function StudentResults() {
                     <th style={{ textAlign: 'center' }}>Total</th>
                     <th style={{ textAlign: 'center' }}>Grade</th>
                     <th>Remark</th>
-                    <th style={{ textAlign: 'center' }}>Position</th>
+                    <th
+                      style={{ textAlign: 'center' }}
+                      title="Position in the subject"
+                    >
+                      PST
+                    </th>
                   </tr>
                 </thead>
                 <tbody>

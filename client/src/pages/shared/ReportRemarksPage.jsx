@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Lock, Save } from 'lucide-react';
+import { Lock, Save, Wand2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { classService, reportRemarkService } from '../../services/api';
 import useAuthStore from '../../store/authStore';
@@ -9,8 +9,15 @@ import {
 } from '../../utils/academicYear';
 
 /**
- * Behaviour ratings and the teacher's comment for each student's report card,
- * entered by the class's form teacher (or an admin).
+ * Behaviour ratings, days present and absent, and the teacher's comment for
+ * each student's report card, entered by the class's form teacher (or an
+ * admin); and the head's comment, which only an admin sees here and writes.
+ *
+ * The days were taken only from the class register, which a school keeping a
+ * paper register never fills in; the school asked for teachers to enter them.
+ * The head's comment used to be generated from the grade; the school asked for
+ * it to be written per child. The admin is offered the old sentence as a
+ * placeholder and can fill blanks with it, but nothing prints unless saved.
  *
  * One row per student. The seven traits and five ratings come from the server
  * (they are the school's printed card), and only rows that were changed are
@@ -96,7 +103,13 @@ export default function ReportRemarksPage() {
         Object.fromEntries(
           payload.students.map((s) => [
             s._id,
-            { behaviour: { ...s.behaviour }, teacherComment: s.teacherComment },
+            {
+              behaviour: { ...s.behaviour },
+              teacherComment: s.teacherComment,
+              headComment: s.headComment || '',
+              daysPresent: s.daysPresent ?? '',
+              daysAbsent: s.daysAbsent ?? '',
+            },
           ]),
         ),
       );
@@ -121,10 +134,33 @@ export default function ReportRemarksPage() {
     setDirty((d) => new Set(d).add(id));
   };
 
-  const setComment = (id, value) => {
-    setRows((r) => ({ ...r, [id]: { ...r[id], teacherComment: value } }));
+  const setField = (id, field, value) => {
+    setRows((r) => ({ ...r, [id]: { ...r[id], [field]: value } }));
     setDirty((d) => new Set(d).add(id));
   };
+
+  const canWriteHead = Boolean(data?.canWriteHeadComment);
+
+  // Take the suggested comment for every student whose head's comment is
+  // still empty. Only fills the boxes; the admin reads, edits and saves.
+  const fillSuggestions = () => {
+    let filled = 0;
+    (data?.students || []).forEach((s) => {
+      if (!rows[s._id]?.headComment && s.suggestedHeadComment) {
+        setField(s._id, 'headComment', s.suggestedHeadComment);
+        filled += 1;
+      }
+    });
+    toast(
+      filled
+        ? `Filled ${filled} comment${filled === 1 ? '' : 's'}. Edit any, then save.`
+        : 'No empty comments with a suggestion.',
+    );
+  };
+
+  // '' clears the figure, and the card then uses the register's count.
+  const days = (value) =>
+    value === '' || value === null || value === undefined ? '' : Number(value);
 
   const save = async () => {
     if (!dirty.size) return;
@@ -136,6 +172,10 @@ export default function ReportRemarksPage() {
           data.traits.map((t) => [t, rows[id].behaviour?.[t] || '']),
         ),
         teacherComment: rows[id].teacherComment || '',
+        daysPresent: days(rows[id].daysPresent),
+        daysAbsent: days(rows[id].daysAbsent),
+        // Only an admin's save carries it; the server refuses it from others.
+        ...(canWriteHead && { headComment: rows[id].headComment || '' }),
       }));
       const res = await reportRemarkService.save({
         class: filters.class,
@@ -153,6 +193,8 @@ export default function ReportRemarksPage() {
   };
 
   const locked = Boolean(data?.locked);
+  // Name, the traits, two day counts, the teacher's comment, and the head's.
+  const columns = 1 + (data?.traits?.length || 7) + 3 + (canWriteHead ? 1 : 0);
 
   return (
     <>
@@ -160,11 +202,21 @@ export default function ReportRemarksPage() {
         <div>
           <h1 className="page-header__title">Behaviour &amp; Comments</h1>
           <p className="page-header__subtitle">
-            The behaviour ratings and teacher&apos;s comment printed on each
+            Behaviour, days present and absent, and the comments printed on each
             student&apos;s report card
           </p>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {canWriteHead && data?.students?.length > 0 && (
+            <button
+              className="btn btn--secondary"
+              onClick={fillSuggestions}
+              disabled={locked}
+              title="Fill empty head's comments with the suggestion for each student's grade"
+            >
+              <Wand2 size={16} /> Fill blank head&apos;s comments
+            </button>
+          )}
           <button
             className="btn btn--primary"
             onClick={save}
@@ -207,12 +259,12 @@ export default function ReportRemarksPage() {
             onChange={(e) =>
               setFilters((f) => ({ ...f, section: e.target.value }))
             }
-            aria-label="Section"
+            aria-label="Arm"
           >
-            <option value="">All sections</option>
+            <option value="">All arms</option>
             {sections.map((s) => (
               <option key={s.name} value={s.name}>
-                Section {s.name}
+                Arm {s.name}
               </option>
             ))}
           </select>
@@ -280,26 +332,47 @@ export default function ReportRemarksPage() {
                     {TRAIT_LABELS[t] || t}
                   </th>
                 ))}
+                <th
+                  style={{ whiteSpace: 'nowrap' }}
+                  title="Leave blank to use the class register"
+                >
+                  Days present
+                </th>
+                <th
+                  style={{ whiteSpace: 'nowrap' }}
+                  title="Leave blank to use the class register"
+                >
+                  Days absent
+                </th>
                 <th style={{ minWidth: 220 }}>Teacher&apos;s comment</th>
+                {canWriteHead && (
+                  <th style={{ minWidth: 240 }}>Head&apos;s comment</th>
+                )}
               </tr>
             </thead>
             <tbody>
               {!filters.class ? (
                 <tr>
-                  <td colSpan={9} style={{ textAlign: 'center', padding: 32 }}>
+                  <td
+                    colSpan={columns}
+                    style={{ textAlign: 'center', padding: 32 }}
+                  >
                     Choose a class to begin.
                   </td>
                 </tr>
               ) : loading ? (
                 <tr>
-                  <td colSpan={9} style={{ textAlign: 'center', padding: 32 }}>
+                  <td
+                    colSpan={columns}
+                    style={{ textAlign: 'center', padding: 32 }}
+                  >
                     <span className="spinner" />
                   </td>
                 </tr>
               ) : !data?.students?.length ? (
                 <tr>
                   <td
-                    colSpan={9}
+                    colSpan={columns}
                     style={{
                       textAlign: 'center',
                       padding: 32,
@@ -343,17 +416,65 @@ export default function ReportRemarksPage() {
                         </select>
                       </td>
                     ))}
+                    {[
+                      ['daysPresent', 'Days present'],
+                      ['daysAbsent', 'Days absent'],
+                    ].map(([field, label]) => (
+                      <td key={field}>
+                        <input
+                          className="form-control"
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={366}
+                          step={1}
+                          style={{ width: 84, padding: '6px 8px' }}
+                          value={rows[s._id]?.[field] ?? ''}
+                          onChange={(e) =>
+                            setField(s._id, field, e.target.value)
+                          }
+                          disabled={locked}
+                          // The register's count, when one was kept: blank
+                          // means the card prints that.
+                          placeholder={
+                            s.register ? String(s.register[field]) : ''
+                          }
+                          aria-label={`${label} for ${s.firstName}`}
+                        />
+                      </td>
+                    ))}
                     <td>
                       <input
                         className="form-control"
                         maxLength={300}
                         value={rows[s._id]?.teacherComment || ''}
-                        onChange={(e) => setComment(s._id, e.target.value)}
+                        onChange={(e) =>
+                          setField(s._id, 'teacherComment', e.target.value)
+                        }
                         disabled={locked}
                         placeholder="e.g. Well behaved. Keep it up"
                         aria-label={`Comment for ${s.firstName}`}
                       />
                     </td>
+                    {canWriteHead && (
+                      <td>
+                        <input
+                          className="form-control"
+                          maxLength={300}
+                          value={rows[s._id]?.headComment || ''}
+                          onChange={(e) =>
+                            setField(s._id, 'headComment', e.target.value)
+                          }
+                          disabled={locked}
+                          placeholder={
+                            s.suggestedHeadComment
+                              ? `Suggested: ${s.suggestedHeadComment}`
+                              : "The head's comment"
+                          }
+                          aria-label={`Head's comment for ${s.firstName}`}
+                        />
+                      </td>
+                    )}
                   </tr>
                 ))
               )}

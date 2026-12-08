@@ -30,6 +30,7 @@ import {
   hasScoreEntry,
   scaleForLevel,
   gradeColor,
+  subjectTakenIn,
 } from '../../utils/grading';
 
 const TERMS = ['First Term', 'Second Term', 'Third Term'];
@@ -244,6 +245,19 @@ export default function ResultsAdminPage() {
           .map((id) => ({ _id: id, ...scoredSubjectInfo[id] })),
       ];
 
+  // The subject picker offers what the selected class takes, by the same rule
+  // the server enforces on saving (teacherScope.subjectOfferedIn): the subject
+  // lists the class, the class lists the subject, or the subject is assigned
+  // nowhere yet. It used to offer every subject for every class, which is how
+  // a CCA score came to be filed under Pre-Nursery and print on its cards.
+  // A subject already holding scores here stays listed, flagged, so a stray
+  // one can be opened and its scores removed.
+  const selectedClass = classes.find((c) => c._id === filters.class);
+  const offeredHere = (s) => subjectTakenIn(s, selectedClass);
+  const subjectChoices = filters.class
+    ? subjects.filter((s) => offeredHere(s) || scoredSubjectIds.has(s._id))
+    : subjects;
+
   // Per subject: how many scores are in, and how many are still drafts.
   const subjectCounts = {};
   Object.values(results).forEach((bySubject) =>
@@ -344,12 +358,22 @@ export default function ResultsAdminPage() {
               }
             >
               <option value="">All Subjects</option>
-              {subjects.map((s) => (
+              {subjectChoices.map((s) => (
                 <option key={s._id} value={s._id}>
                   {s.name}
+                  {filters.class && !offeredHere(s)
+                    ? ' — not taken in this class'
+                    : ''}
                 </option>
               ))}
             </select>
+            {/* The school asked how an admin enters a subject whose teacher
+                has left or was never set up: this page is the answer, and it
+                does not depend on any teacher being assigned. */}
+            <small style={{ color: 'var(--clr-text-3)' }}>
+              Pick a subject to enter its scores. Admins can enter any subject
+              the class takes, with or without a teacher assigned.
+            </small>
           </div>
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label>Term</label>
@@ -836,7 +860,8 @@ export default function ResultsAdminPage() {
                 <div
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(4, 1fr)',
+                    gridTemplateColumns:
+                      'repeat(auto-fit, minmax(min(120px, 100%), 1fr))',
                     gap: 12,
                     marginBottom: 20,
                   }}
@@ -851,11 +876,6 @@ export default function ResultsAdminPage() {
                       l: 'Grade',
                       v: reportCard.summary?.grade,
                       c: gradeColor(reportCard.summary?.grade),
-                    },
-                    {
-                      l: 'Position',
-                      v: `${reportCard.summary?.overallPosition}/${reportCard.summary?.totalStudentsInClass}`,
-                      c: '#1A4FAB',
                     },
                     {
                       l: 'GPA',
@@ -904,7 +924,12 @@ export default function ResultsAdminPage() {
                         <th style={{ textAlign: 'center' }}>Exam</th>
                         <th style={{ textAlign: 'center' }}>Total</th>
                         <th style={{ textAlign: 'center' }}>Grade</th>
-                        <th style={{ textAlign: 'center' }}>Pos</th>
+                        <th
+                          style={{ textAlign: 'center' }}
+                          title="Position in the subject"
+                        >
+                          PST
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -977,9 +1002,7 @@ export default function ResultsAdminPage() {
                         }}
                       >
                         avg {reportCard.cumulative.summary.average}% (
-                        {reportCard.cumulative.summary.grade}) · pos{' '}
-                        {reportCard.cumulative.summary.position || '—'}/
-                        {reportCard.cumulative.summary.totalStudentsInClass}
+                        {reportCard.cumulative.summary.grade})
                       </span>
                     </div>
                     <div className="table-wrapper">
@@ -1030,6 +1053,8 @@ export default function ResultsAdminPage() {
                     </div>
                   </div>
                 )}
+                {/* Written on the Behaviour & Comments page; say so when it
+                    has not been, rather than print empty quotes. */}
                 <div
                   style={{
                     marginTop: 16,
@@ -1042,7 +1067,9 @@ export default function ResultsAdminPage() {
                     fontSize: '0.9rem',
                   }}
                 >
-                  "{reportCard.summary?.principalComment}"
+                  {reportCard.summary?.principalComment
+                    ? `"${reportCard.summary.principalComment}"`
+                    : "No head's comment yet. Write it on the Behaviour & Comments page."}
                 </div>
               </>
             )}

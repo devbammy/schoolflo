@@ -201,6 +201,8 @@ export const userService = {
     });
   },
   getByClass: (classId) => api.get(`/users/students/class/${classId}`),
+  // Move students between arms of their class: { class, section, students }.
+  moveSection: (data) => api.post('/users/move-section', data),
 
   // Bulk import is two steps on purpose: preview writes nothing, commit does.
   importPreview: (file, role) => {

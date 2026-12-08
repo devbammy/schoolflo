@@ -15,6 +15,7 @@ import {
   Eye,
   KeyRound,
   FileLock,
+  ArrowRightLeft,
 } from 'lucide-react';
 import { userService, classService } from '../../services/api';
 import SortSelect, { DEFAULT_SORT } from '../../components/common/SortSelect';
@@ -23,6 +24,7 @@ import useQuickAction from '../../utils/useQuickAction';
 import BulkImportModal from '../../components/common/BulkImportModal';
 import Modal from '../../components/common/Modal';
 import LoginSlips from '../../components/common/LoginSlips';
+import MoveArmModal from '../../components/common/MoveArmModal';
 import ResultsAccessPanel from '../../components/results/ResultsAccessPanel';
 import { shownEmail } from '../../utils/mailbox';
 
@@ -93,6 +95,7 @@ export default function StudentsPage() {
   const [issuing, setIssuing] = useState(false);
   // The student whose results access is open for editing.
   const [accessFor, setAccessFor] = useState(null);
+  const [movingArms, setMovingArms] = useState(false);
 
   // The overview follows the class and section filters, so "SS 2 B" shows SS 2
   // B's numbers, but not the search box or the page. `limit: 1` — we only
@@ -292,6 +295,12 @@ export default function StudentsPage() {
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button
             className="btn btn--secondary"
+            onClick={() => setMovingArms(true)}
+          >
+            <ArrowRightLeft size={16} /> Change Arm
+          </button>
+          <button
+            className="btn btn--secondary"
             onClick={() => setImporting(true)}
           >
             <Upload size={16} /> Import CSV
@@ -301,6 +310,18 @@ export default function StudentsPage() {
           </button>
         </div>
       </div>
+
+      <MoveArmModal
+        open={movingArms}
+        onClose={() => setMovingArms(false)}
+        classes={classes || []}
+        initialClass={classFilter}
+        initialSection={sectionFilter}
+        onMoved={() => {
+          load();
+          loadStats();
+        }}
+      />
 
       <BulkImportModal
         open={importing}
@@ -388,12 +409,12 @@ export default function StudentsPage() {
               setSectionFilter(e.target.value);
               setPage(1);
             }}
-            aria-label="Section"
+            aria-label="Arm"
           >
-            <option value="">All sections</option>
+            <option value="">All arms</option>
             {filterSections.map((sec) => (
               <option key={sec.name} value={sec.name}>
-                Section {sec.name}
+                Arm {sec.name}
               </option>
             ))}
           </select>
@@ -412,6 +433,7 @@ export default function StudentsPage() {
                 <th>Student</th>
                 <th>Admission No.</th>
                 <th>Class</th>
+                <th>Arm</th>
                 <th>Gender</th>
                 <th>Parent / Guardian</th>
                 <th>Status</th>
@@ -422,14 +444,14 @@ export default function StudentsPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', padding: 48 }}>
+                  <td colSpan={9} style={{ textAlign: 'center', padding: 48 }}>
                     <div className="spinner" style={{ margin: '0 auto' }} />
                   </td>
                 </tr>
               ) : students.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={8}
+                    colSpan={9}
                     style={{
                       textAlign: 'center',
                       padding: 48,
@@ -528,11 +550,14 @@ export default function StudentsPage() {
                     >
                       {s.studentProfile?.admissionNumber || '—'}
                     </td>
+                    {/* Class and arm in their own columns, as the school
+                        asked: "JSS 1 · A" read as one class name. */}
                     <td style={{ whiteSpace: 'nowrap' }}>
                       {s.studentProfile?.class?.name || '—'}
-                      {s.studentProfile?.class && s.studentProfile?.section
-                        ? ` · ${s.studentProfile.section}`
-                        : ''}
+                    </td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {(s.studentProfile?.class && s.studentProfile?.section) ||
+                        '—'}
                     </td>
                     <td>{s.studentProfile?.gender || '—'}</td>
                     <td>
@@ -778,7 +803,7 @@ export default function StudentsPage() {
                     </select>
                   </div>
                   <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label>Section</label>
+                    <label>Arm</label>
                     <select
                       className="form-control"
                       value={formSectionValue}

@@ -160,6 +160,45 @@ const assertRosterAccess = async (user, classId) => {
   }
 };
 
+/**
+ * Is this subject taken in this class at all? Either side may say so: the
+ * subject lists the class (`Subject.classes`, set on the Subjects page) or the
+ * class lists the subject (`Class.subjects`). Nothing syncs them, so both are
+ * read, as with a subject's teachers.
+ *
+ * A subject assigned to no class at all is not refused: a school that has not
+ * set its subjects up yet must still be able to enter scores, and that is the
+ * case `canEnterScores` already narrows to the class owner and an admin.
+ *
+ * This is what kept a Pre-Nursery card free of CCA. The admin's subject list
+ * offered every subject in the school for every class, so a CCA score could be
+ * filed under Pre-Nursery, where nobody takes it, and it then printed on the
+ * child's report card as a subject they never had.
+ */
+const subjectOfferedIn = (subject, cls) => {
+  const assigned = (subject?.classes || []).map(String);
+  if (!assigned.length) return true;
+  return (
+    assigned.includes(String(cls?._id)) ||
+    (cls?.subjects || []).map(String).includes(String(subject?._id))
+  );
+};
+
+/** Throw unless the subject is taken in the class (see subjectOfferedIn). */
+const assertSubjectOffered = async (subjectId, classId) => {
+  const [subject, cls] = await Promise.all([
+    Subject.findById(subjectId).select('name classes').lean(),
+    Class.findById(classId).select('name subjects').lean(),
+  ]);
+  if (!subject) throw AppError.notFound('Subject not found');
+  if (!cls) throw AppError.notFound('Class not found');
+  if (!subjectOfferedIn(subject, cls)) {
+    throw AppError.badRequest(
+      `${subject.name} is not offered in ${cls.name}, so no score was saved. If it should be, add ${cls.name} to ${subject.name} on the Subjects page first.`,
+    );
+  }
+};
+
 module.exports = {
   getTeacherClassIds,
   getTeacherRosterClassIds,
@@ -168,4 +207,6 @@ module.exports = {
   assertRosterAccess,
   canEnterScores,
   getVisibleSubjectIds,
+  subjectOfferedIn,
+  assertSubjectOffered,
 };

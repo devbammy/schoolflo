@@ -35,6 +35,7 @@ import useFeatureStore from '../../store/featureStore';
 import GlobalSearch from '../common/GlobalSearch';
 import QuickActionsModal from '../common/QuickActionsModal';
 import ChangePasswordModal from '../common/ChangePasswordModal';
+import SchoolMark from '../common/SchoolMark';
 import UserMenu from './UserMenu';
 
 const NAV_CONFIG = {
@@ -324,7 +325,11 @@ export default function DashboardLayout() {
   const SidebarContent = () => (
     <>
       <div className="sidebar__logo">
-        <div className="sidebar__logo-icon">S</div>
+        <SchoolMark
+          className="sidebar__logo-img"
+          size={36}
+          fallback={<div className="sidebar__logo-icon">S</div>}
+        />
         {!collapsed && <div className="sidebar__logo-text">SchoolFlo</div>}
       </div>
 
@@ -416,9 +421,15 @@ export default function DashboardLayout() {
             </button>
 
             <div className="topbar__school">
-              <span className="topbar__school-mark" aria-hidden="true">
-                {(schoolName || 'SchoolFlo')[0]}
-              </span>
+              <SchoolMark
+                className="topbar__school-logo"
+                size={36}
+                fallback={
+                  <span className="topbar__school-mark" aria-hidden="true">
+                    {(schoolName || 'SchoolFlo')[0]}
+                  </span>
+                }
+              />
               <span className="topbar__school-name">
                 {schoolName || 'SchoolFlo'}
               </span>

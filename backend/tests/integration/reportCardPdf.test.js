@@ -53,11 +53,14 @@ app.use((req, res, next) => {
   req.user = actingUser;
   next();
 });
-// The real route runs multer; here the file arrives already parsed.
+// The real route runs multer; here the file arrives already parsed. A WebP
+// (its RIFF header) can be sent with ?as=webp, claiming to be a PNG.
+const WEBP = Buffer.from('RIFF\x00\x00\x00\x00WEBPVP8 ', 'binary');
 app.put(
   '/school-settings/:image',
   (req, res, next) => {
-    req.file = { buffer: PNG, mimetype: 'image/png', size: PNG.length };
+    const buffer = req.query.as === 'webp' ? WEBP : PNG;
+    req.file = { buffer, mimetype: 'image/png', size: buffer.length };
     next();
   },
   uploadImage,
@@ -208,6 +211,13 @@ describe('school details', () => {
     expect(logo.status).toBe(200);
     expect(logo.headers['content-type']).toBe('image/png');
     expect(Buffer.compare(logo.body, PNG)).toBe(0);
+  });
+
+  it('refuses a logo the printed card cannot draw, whatever it claims to be', async () => {
+    const up = await request(app).put('/school-settings/logo?as=webp');
+    expect(up.status).toBe(400);
+    expect(up.body.message).toMatch(/PNG or JPEG/);
+    expect((await request(app).get('/config/logo')).status).toBe(404);
   });
 
   it('never sends the signature bytes in the settings, only inside a card', async () => {

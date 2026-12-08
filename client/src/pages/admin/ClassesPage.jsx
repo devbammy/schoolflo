@@ -20,7 +20,15 @@ import {
 } from '../../utils/academicYear';
 import useQuickAction from '../../utils/useQuickAction';
 
-const LEVELS = ['JSS', 'SS', 'Primary', 'College'];
+const LEVELS = ['Primary', 'JSS', 'SS', 'College'];
+// Said in the school's words. "Primary" alone did not say it covers the
+// nursery classes too, and Basic classes were left on the default JSS.
+const LEVEL_LABELS = {
+  Primary: 'Primary (Pre-Nursery, Nursery, KG, Basic 1–5)',
+  JSS: 'JSS (JSS 1–3)',
+  SS: 'SS (SS 1–3)',
+  College: 'College (other secondary)',
+};
 const EMPTY_FORM = {
   name: '',
   level: 'JSS',
@@ -493,7 +501,9 @@ export default function ClassesPage() {
                 onChange={(e) =>
                   setForm((f) => ({ ...f, name: e.target.value }))
                 }
-                placeholder="e.g. JSS1, SS2A"
+                // The arm (A, B, Gold) is not part of the name: it goes under
+                // Sections below, so "JSS 1 A" and "JSS 1 B" stay one class.
+                placeholder="e.g. JSS 1, Basic 3 (arms go below)"
               />
             </div>
             <div className="form-group" style={{ marginBottom: 0 }}>
@@ -506,9 +516,15 @@ export default function ClassesPage() {
                 }
               >
                 {LEVELS.map((l) => (
-                  <option key={l}>{l}</option>
+                  <option key={l} value={l}>
+                    {LEVEL_LABELS[l] || l}
+                  </option>
                 ))}
               </select>
+              <small style={{ color: 'var(--clr-text-3)' }}>
+                The level picks the grading scale: Primary for Pre-Nursery to
+                Basic 5, the others for JSS 1 to SS 3.
+              </small>
             </div>
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label>Academic Year *</label>

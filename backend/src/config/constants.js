@@ -178,6 +178,30 @@ module.exports = {
   // everything else is the college.
   gradeScaleKey: (level) => (level === 'Primary' ? 'primary' : 'college'),
 
+  // The level a class's NAME says it is, or null when the name does not say.
+  //
+  // The level is still what picks the scale; this only catches a level that
+  // contradicts the name. The class form defaulted to 'JSS', so a Basic 1
+  // saved without touching the dropdown was graded on the college scale, and
+  // the school reported its primary classes split across two scales ("the one
+  // used for Basic 1 should cover JSS1 to SS3"). Pre-Nursery, Nursery, KG and
+  // Basic 1–6 are primary; JSS 1–3 (Basic 7–9) and SS 1–3 are the college.
+  levelForClassName: (name) => {
+    const n = String(name || '');
+    if (
+      /\b(pre[\s-]*)?nursery|\bcr[eè]che|\bplay\s*group|\breception\b|\bkg\s*\d*\b|\bkindergarten|\b(basic|primary|pry)\s*[1-6](?!\d)/i.test(
+        n,
+      )
+    ) {
+      return 'Primary';
+    }
+    if (/\b(jss|js)\s*[1-3](?!\d)|\bjunior\b|\bbasic\s*[7-9](?!\d)/i.test(n)) {
+      return 'JSS';
+    }
+    if (/\b(sss|ss)\s*[1-3](?!\d)|\bsenior\b/i.test(n)) return 'SS';
+    return null;
+  },
+
   // The head's comment on a report card, by the student's overall grade. The
   // A1, B2 and C5 wordings are the school's own, from its printed cards; the
   // rest follow them and are the school's to change here.

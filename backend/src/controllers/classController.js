@@ -2,6 +2,7 @@ const Class = require('../models/Class');
 const { sendSuccess } = require('../utils/apiResponse');
 const AppError = require('../utils/AppError');
 const { applySort } = require('../utils/listSort');
+const { gradeScaleKey, levelForClassName } = require('../config/constants');
 
 // @desc    List active classes
 // @route   GET /api/v1/classes
@@ -65,6 +66,24 @@ const classFields = (body) => {
   return data;
 };
 
+/**
+ * Refuse a level whose grading scale contradicts the class's name: a Basic 3
+ * saved as JSS, or a JSS 1 saved as Primary. The class form defaulted to JSS,
+ * so primary classes were quietly graded on the college scale. Only the scale
+ * matters here; JSS, SS and College share one, so those are never refused for
+ * each other.
+ */
+const assertLevelFitsName = (name, level) => {
+  const expected = levelForClassName(name);
+  if (!expected || !level) return;
+  if (gradeScaleKey(expected) === gradeScaleKey(level)) return;
+  throw AppError.badRequest(
+    expected === 'Primary'
+      ? `${name} is a nursery or primary class, so its level must be Primary: the level decides its grading scale.`
+      : `${name} is a secondary class, so its level must be ${expected}, not ${level}: the level decides its grading scale.`,
+  );
+};
+
 // @desc    Create a class, or bring back a deactivated one of the same name
 // @route   POST /api/v1/classes
 // @access  Admin
@@ -75,6 +94,7 @@ const classFields = (body) => {
 // every student, result and fee already filed under it attached.
 const createClass = async (req, res) => {
   const data = classFields(req.body);
+  assertLevelFitsName(data.name, data.level);
 
   const existing = await Class.findOne({ name: data.name });
 
@@ -114,6 +134,15 @@ const updateClass = async (req, res) => {
           : `A deactivated class is still named ${data.name}. Create ${data.name} again to restore it instead.`,
       );
     }
+  }
+
+  // The name and level the class will have, either of which may be unchanged.
+  if (data.name || data.level) {
+    const current = await Class.findById(req.params.id)
+      .select('name level')
+      .lean();
+    if (!current) throw AppError.notFound('Class not found');
+    assertLevelFitsName(data.name || current.name, data.level || current.level);
   }
 
   const cls = await Class.findByIdAndUpdate(req.params.id, data, {

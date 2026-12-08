@@ -3,6 +3,7 @@ import { ImagePlus, Save, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import useFeatureStore from '../../store/featureStore';
+import { schoolLogoUrl } from '../../components/common/SchoolMark';
 
 /**
  * The school's details for its printed report cards: address, email, phone
@@ -76,9 +77,7 @@ export default function SchoolDetailsPage() {
     }
   };
 
-  const logoUrl = school.logoPath
-    ? `${api.defaults.baseURL}${school.logoPath}`
-    : null;
+  const logoUrl = schoolLogoUrl(school);
 
   const imageCard = (image, title, hint, has, preview) => (
     <div className="card" style={{ padding: 18 }}>
@@ -123,7 +122,9 @@ export default function SchoolDetailsPage() {
           {uploading === image ? 'Uploading…' : has ? 'Replace' : 'Upload'}
           <input
             type="file"
-            accept="image/png,image/jpeg,image/webp"
+            // PNG or JPEG only: the downloaded report card cannot draw
+            // anything else, and the server refuses it.
+            accept="image/png,image/jpeg"
             hidden
             disabled={Boolean(uploading)}
             onChange={(e) => {
@@ -235,7 +236,7 @@ export default function SchoolDetailsPage() {
         {imageCard(
           'logo',
           'School logo',
-          'Printed on both sides of the report card header. PNG, JPEG or WebP, up to 1 MB.',
+          'Shown on the sign-in page, beside the menu and on both sides of the report card header. PNG or JPEG, up to 1 MB.',
           info?.hasLogo,
           logoUrl,
         )}

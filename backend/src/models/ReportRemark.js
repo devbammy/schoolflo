@@ -53,6 +53,17 @@ const ReportRemarkSchema = new mongoose.Schema(
     academicYear: { type: String, required: true },
     behaviour: { type: new mongoose.Schema(behaviourFields, { _id: false }) },
     teacherComment: { type: String, trim: true, maxlength: 300 },
+    // The head's comment, written by an admin. It used to be generated from
+    // the student's grade (HEAD_COMMENTS), so every A1 in the school got the
+    // same sentence; the school asked for it to be written per child,
+    // "especially for SS1". A card with none prints the line blank.
+    headComment: { type: String, trim: true, maxlength: 300 },
+    // Days present and absent as the form teacher counts them. The card used
+    // to take them only from the class register, which a school that keeps a
+    // paper register never fills in, so the boxes printed empty. When set,
+    // these are what the card prints; when not, the register still is.
+    daysPresent: { type: Number, min: 0, max: 366 },
+    daysAbsent: { type: Number, min: 0, max: 366 },
     enteredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true },

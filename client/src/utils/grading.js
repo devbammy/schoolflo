@@ -54,3 +54,20 @@ const GRADE_TONES = {
 };
 export const gradeColor = (grade) =>
   GRADE_TONES[String(grade || '').charAt(0)] || 'var(--clr-text-2)';
+
+/**
+ * Does this class take this subject? The same rule the server enforces when
+ * scores are saved (teacherScope.subjectOfferedIn): the subject lists the
+ * class, the class lists the subject, or the subject is assigned to no class
+ * yet. The score-entry pages filter their subject picker by it; they used to
+ * offer every subject for every class, which is how a CCA score came to be
+ * filed under Pre-Nursery and print on its report cards.
+ */
+export const subjectTakenIn = (subject, cls) => {
+  const assigned = (subject?.classes || []).map((c) => c?._id || c);
+  if (!assigned.length) return true;
+  return (
+    assigned.includes(cls?._id) ||
+    (cls?.subjects || []).some((x) => (x?._id || x) === subject?._id)
+  );
+};

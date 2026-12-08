@@ -674,6 +674,95 @@ const getStudentsInClass = async (req, res) => {
   });
 };
 
+const sameArm = (a, b) =>
+  String(a || '')
+    .trim()
+    .toLowerCase() ===
+  String(b || '')
+    .trim()
+    .toLowerCase();
+
+// @desc    Move students to another arm of the class they are in (JSS 1 A → B)
+// @route   POST /api/v1/users/move-section   { class, section, students }
+// @access  Admin
+//
+// The school asked for this as its own action: moving a child between arms by
+// editing them one at a time is how a term's re-balancing goes half done. The
+// class stays the same, so no fee, result or class history moves with them;
+// their report card simply compares them with their new arm, because the arm
+// a card ranks against is the one on the profile now (gradingService.cohortOf).
+const moveStudentsToSection = async (req, res) => {
+  const { class: classId, section, students } = req.body;
+
+  const cls = await Class.findById(classId).select('name sections').lean();
+  if (!cls) throw AppError.notFound('Class not found');
+
+  // Only an arm the class actually has, spelled as the class spells it: a
+  // typed "b" would otherwise make a third arm nobody can filter for.
+  const target = (cls.sections || []).find((s) => sameArm(s.name, section));
+  if (!target) {
+    throw AppError.badRequest(
+      `${cls.name} has no arm "${section}". Add it to the class on the Classes page first.`,
+    );
+  }
+
+  const ids = [...new Set(students.map(String))];
+  const found = await User.find({
+    _id: { $in: ids },
+    role: 'Student',
+    'studentProfile.class': classId,
+  })
+    .select('firstName lastName studentProfile.section')
+    .lean();
+
+  // All or nothing, like the remarks page: a half-applied move is harder to
+  // spot than a refused one.
+  if (found.length !== ids.length) {
+    throw AppError.badRequest(
+      `Some of these students are not in ${cls.name}. Nobody was moved.`,
+    );
+  }
+
+  const moving = found.filter(
+    (s) => !sameArm(s.studentProfile?.section, target.name),
+  );
+
+  if (moving.length) {
+    await User.updateMany(
+      { _id: { $in: moving.map((s) => s._id) } },
+      { $set: { 'studentProfile.section': target.name } },
+    );
+  }
+
+  // One entry per child, against the child, so "everything that happened to
+  // this student" still finds it.
+  for (const s of moving) {
+    await audit.record(req, {
+      action: 'student.section',
+      entity: 'User',
+      entityId: s._id,
+      entityLabel: `${s.firstName} ${s.lastName}`,
+      subject: s._id,
+      changes: audit.diff(
+        { section: s.studentProfile?.section || null },
+        { section: target.name },
+      ),
+      meta: { class: classId },
+    });
+  }
+
+  return sendSuccess(
+    res,
+    200,
+    `Moved ${moving.length} student(s) to ${cls.name} ${target.name}`,
+    {
+      moved: moving.length,
+      unchanged: found.length - moving.length,
+      section: target.name,
+    },
+  );
+};
+
 module.exports = {
   getUsers,
   getUserById,
@@ -683,4 +772,5 @@ module.exports = {
   deleteUser,
   uploadUserAvatar,
   getStudentsInClass,
+  moveStudentsToSection,
 };

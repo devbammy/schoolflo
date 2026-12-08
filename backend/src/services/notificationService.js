@@ -416,7 +416,7 @@ const rawTemplates = {
     term,
     academicYear,
     average,
-    position,
+    grade,
     loginUrl,
   }) => `
     <div style="background-color: #f0f4fb; padding: 40px 20px; font-family: 'Segoe UI', Arial, sans-serif;">
@@ -434,8 +434,8 @@ const rawTemplates = {
               <p style="margin: 5px 0 0 0; font-size: 24px; font-weight: 700; color: #1a4fab;">${average}%</p>
             </div>
             <div style="flex: 1; background: #f0f4fb; padding: 20px; border-radius: 12px; text-align: center;">
-              <p style="margin: 0; font-size: 12px; color: #7889a8; text-transform: uppercase;">Class Position</p>
-              <p style="margin: 5px 0 0 0; font-size: 24px; font-weight: 700; color: #7c3aed;">${position}</p>
+              <p style="margin: 0; font-size: 12px; color: #7889a8; text-transform: uppercase;">Overall Grade</p>
+              <p style="margin: 5px 0 0 0; font-size: 24px; font-weight: 700; color: #7c3aed;">${grade}</p>
             </div>
           </div>
 

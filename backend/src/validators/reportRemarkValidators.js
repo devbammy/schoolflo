@@ -58,6 +58,20 @@ const saveRemarksRules = [
     .trim()
     .isLength({ max: 300 })
     .withMessage("Keep the teacher's comment under 300 characters."),
+  body('remarks.*.headComment')
+    .optional({ values: 'null' })
+    .isString()
+    .trim()
+    .isLength({ max: 300 })
+    .withMessage("Keep the head's comment under 300 characters."),
+  // Empty or null clears the figure, so the card falls back to the register.
+  ...['daysPresent', 'daysAbsent'].map((field) =>
+    body(`remarks.*.${field}`)
+      .optional({ values: 'falsy' })
+      .isInt({ min: 0, max: 366 })
+      .withMessage('Days present and absent must be whole numbers from 0.')
+      .toInt(),
+  ),
 ];
 
 module.exports = { getRemarksRules, saveRemarksRules };

@@ -50,6 +50,10 @@ From `backend/`:
 | Write the class history | `pnpm migrate:enrolments:apply` |
 | Regrade results on the scales (read-only) | `pnpm migrate:grades` |
 | Write the regrade | `pnpm migrate:grades:apply` |
+| Classes on the wrong scale for their name (read-only) | `pnpm migrate:class-levels` |
+| Correct those levels (then regrade) | `pnpm migrate:class-levels:apply` |
+| Scores in a subject the class does not take (read-only) | `pnpm migrate:stray-results` |
+| Remove those scores | `pnpm migrate:stray-results:apply` |
 
 From `client/`: `pnpm dev` (`:5173`), `pnpm build`, `pnpm lint`.
 
@@ -190,8 +194,19 @@ correction as a transfer. See [Known gaps](DOCUMENTATION.md#17-known-gaps).
   picks; `calculateGrade(score, level)` and `passMarkFor(level)` take the
   level. Promotion's pass mark comes from `passMarkFor` too: it was a
   hard-coded 40, which passed a college student the college scale fails.
-  The head's comment (`HEAD_COMMENTS`) is by grade code, and its label
-  (`HEAD_COMMENT_LABELS`) by scale.
+  **A class's level must agree with its name**: `levelForClassName` reads
+  Pre-Nursery/Nursery/KG/Basic 1–6 as Primary and JSS/SS as college, and
+  creating or editing a class with a level on the other scale is refused. The
+  class form defaulted to JSS, so Basic classes were graded on the college
+  scale. `pnpm migrate:class-levels` finds the ones saved before.
+- **The head's comment is written, never generated.** An admin enters it per
+  student on the Behaviour & Comments page (`ReportRemark.headComment`); a
+  teacher's save carrying one is a 403. `HEAD_COMMENTS` is now only the
+  suggestion offered to the admin. Its label (`HEAD_COMMENT_LABELS`) is still
+  by scale. A card with no comment prints the line blank.
+- **The card carries no overall position**, at the school's request, on screen,
+  in the PDF, on the results pages or in the results email. Each subject's
+  position stays, headed **PST**. The admin's class standings still rank.
 - **A Result's grade is stored**, so changing a scale needs
   `pnpm migrate:grades` (read-only) then `pnpm migrate:grades:apply`, which
   regrades Results and CA trackers by their class's level.
@@ -210,8 +225,15 @@ correction as a transfer. See [Known gaps](DOCUMENTATION.md#17-known-gaps).
 - **Behaviour ratings and the teacher's comment are `ReportRemark`**, one per
   student per term, entered by the form teacher (`assertClassAccess`) or an
   admin, and locked to teachers once results are published.
-- Attendance on the card: Present and Late count present; Absent and Excused
-  count absent.
+- Attendance on the card: the form teacher's `daysPresent` / `daysAbsent` on
+  the ReportRemark when entered (0 included), each figure on its own, and the
+  register otherwise, where Present and Late count present and Absent and
+  Excused count absent.
+- **A score is refused in a subject the class does not take**
+  (`teacherScope.assertSubjectOffered`), admins included: the subject lists the
+  class, or the class lists the subject, or the subject is assigned nowhere.
+  The admin's picker offered every subject for every class, and a CCA score
+  filed under Pre-Nursery printed on its cards.
 - **The certificate PDF and the on-screen card are one design** and read the
   same `generateReportCard`. Change one, change the other
   (`pdfService.generateReportCard`, `PrintableReportCard.jsx`).
@@ -735,6 +757,15 @@ Client code has **no test runner**. The check is that it lints and builds.
 ---
 
 ## Outstanding operational tasks
+
+**The December 2026 report-card changes need two data passes in production.**
+`pnpm migrate:class-levels`, then `:apply` and `pnpm migrate:grades:apply`, so
+classes whose level contradicts their name are regraded on the right scale. And
+`pnpm migrate:stray-results`, read before `:apply`, to remove scores filed in a
+subject the class does not take (the Pre-Nursery CCA). A listed subject that
+*is* taken there needs the class added on the Subjects page instead.
+`SCHOOL_NAME` on the host must be set to `GLORY AND PRAISE PRIME ACADEMY
+FOUNDATION` (it was missing "Academy"); it is an environment setting, not code.
 
 **`pnpm migrate:enrolments:apply` has not been run against production.** Until it
 has, a student promoted before enrolments existed has no record of the class they
