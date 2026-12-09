@@ -497,6 +497,12 @@ disagree with each other or with the results pages.
 
 The admin sees standings both ways on the Results page (`ClassStandings`, from
 `GET /results/class/:classId/summary?section=`): one arm, or the whole class.
+Its **Download report cards (PDF)** button fetches
+`GET /results/class/:classId/report-cards`: every card in the arm or class
+for the term, one per page, drawn by the same `pdfService` code as the Report
+Card certificate. It follows the panel's choices, so with unpublished scores
+included each card carrying one is stamped PREVIEW. Students are those with
+results filed under the class that term, not today's roster.
 
 **Behaviour and comments** (`/report-remarks`, the "Behaviour & Comments"
 page): one `ReportRemark` per student per term, seven traits rated Excellent
@@ -508,7 +514,12 @@ published.
 **School details** (`/school-settings`, Admin; the "School Details" page):
 address, email, phones, logo and the head's signature, as bytes in MongoDB.
 The logo is public at `GET /config/logo?v=<updated>` (cached for good, since a
-new logo is a new URL). The signature never gets a URL: on one, anyone could
+new logo is a new URL). That URL is on the API's host, not the client's, so
+the client's Content-Security-Policy (`client/vercel.json`) must let `img-src`
+load from it: it allowed only `'self'` and Cloudinary, and every uploaded logo
+showed as a broken image in production while working in development, where
+there is no CSP. `img-src` now allows `https:`, as `connect-src` already did,
+because the API host differs per school. The signature never gets a URL: on one, anyone could
 lift it onto a forged document. It travels only inside a report card, as a
 data URL, to a viewer already allowed that card.
 
@@ -880,6 +891,7 @@ Base URL: `/api/v1`. All routes require a Bearer token unless marked Public.
 | POST   | `/publish`                    | Admin                     |
 | GET    | `/report-card/:studentId`     | Admin, Teacher, own, own child (`?preview=true`: Admin only) |
 | GET    | `/class/:classId/summary`     | Admin (standings, `?section=` for one arm, `?preview=true` with drafts) |
+| GET    | `/class/:classId/report-cards` | Admin (every card as one PDF; `?term=&academicYear=` required, `?section=`, `?preview=true`) |
 | GET    | `/class/:classId`             | Admin, Teacher (scoped)   |
 | GET    | `/student/:studentId/history` | Admin, Teacher, own, own child |
 | DELETE | `/:id`                        | Admin; Teacher (own scope, until published) |

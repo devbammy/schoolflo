@@ -88,6 +88,18 @@ const classSummaryRules = [
   previewQuery(),
 ];
 const resultIdParamRules = [objectIdParam('id', 'Result id')];
+const classReportCardsRules = [
+  objectIdParam('classId', 'Class id'),
+  termQuery(),
+  academicYearQuery(),
+  query('section')
+    .optional({ values: 'falsy' })
+    .isString()
+    .trim()
+    .isLength({ max: 20 })
+    .withMessage('Arm is too long.'),
+  previewQuery(),
+];
 
 module.exports = {
   scoreRules,
@@ -99,4 +111,5 @@ module.exports = {
   classIdParamRules,
   classSummaryRules,
   resultIdParamRules,
+  classReportCardsRules,
 };

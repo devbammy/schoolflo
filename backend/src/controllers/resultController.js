@@ -21,6 +21,7 @@ const {
   summariseClass,
 } = require('../services/gradingService');
 const AppError = require('../utils/AppError');
+const pdfService = require('../services/pdfService');
 const { signatureDataUrl } = require('./schoolSettingsController');
 const { emailTemplates } = require('../services/notificationService');
 const caTrackingService = require('../services/caTrackingService');
@@ -770,9 +771,50 @@ const getClassSummary = async (req, res) => {
   return sendSuccess(res, 200, 'Class summary', summary);
 };
 
+// @desc    Every report card in a class (or one arm) for a term, as one PDF
+// @route   GET /api/v1/results/class/:classId/report-cards?term=&academicYear=&section=&preview=
+// @access  Admin
+const downloadClassReportCards = async (req, res) => {
+  const { classId } = req.params;
+  const { term, academicYear, section } = req.query;
+  if (!term || !academicYear) {
+    throw AppError.badRequest('Term and academicYear are required');
+  }
+
+  // Admin-only route, like the class summary: drafts are the admin's to see
+  // before publishing, and every card carrying one is stamped PREVIEW.
+  const { buffer, className, preview } =
+    await pdfService.generateClassReportCards(classId, term, academicYear, {
+      section: section || undefined,
+      includeDrafts: req.query.preview === 'true',
+    });
+
+  const filename = [
+    className,
+    section,
+    term,
+    academicYear.replace('/', '-'),
+    preview ? 'preview' : 'report cards',
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .replace(/[^\w.-]+/g, '_')
+    .concat('.pdf');
+
+  res.set({
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': `attachment; filename="${filename}"`,
+    'Content-Length': buffer.length,
+    // Every child's grades in the class: never in a shared cache.
+    'Cache-Control': 'private, no-store',
+  });
+  return res.send(buffer);
+};
+
 module.exports = {
   deleteResult,
   getClassSummary,
+  downloadClassReportCards,
   upsertResult,
   bulkUpsertResults,
   publishResults,

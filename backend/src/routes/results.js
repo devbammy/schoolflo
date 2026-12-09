@@ -12,6 +12,7 @@ const {
   getStudentResultHistory,
   getClassSummary,
   deleteResult,
+  downloadClassReportCards,
 } = require('../controllers/resultController');
 const {
   upsertResultRules,
@@ -22,6 +23,7 @@ const {
   classIdParamRules,
   classSummaryRules,
   resultIdParamRules,
+  classReportCardsRules,
 } = require('../validators/resultValidators');
 
 router.post(
@@ -59,6 +61,14 @@ router.get(
   authorize('Admin'),
   validate(classSummaryRules),
   getClassSummary,
+);
+// Every report card in the class (or one arm) for a term, as one PDF to print.
+router.get(
+  '/class/:classId/report-cards',
+  protect,
+  authorize('Admin'),
+  validate(classReportCardsRules),
+  downloadClassReportCards,
 );
 router.get(
   '/class/:classId',

@@ -237,6 +237,11 @@ correction as a transfer. See [Known gaps](DOCUMENTATION.md#17-known-gaps).
 - **The certificate PDF and the on-screen card are one design** and read the
   same `generateReportCard`. Change one, change the other
   (`pdfService.generateReportCard`, `PrintableReportCard.jsx`).
+- **The client's CSP must allow the API's images.** The logo is served by the
+  API (`GET /config/logo`), a different host from the client in production,
+  so `img-src` in `client/vercel.json` needs `https:`. It allowed only
+  `'self'` and Cloudinary, and every uploaded logo was a broken image in
+  production while working in `pnpm dev`, which sends no CSP.
 - **The head's signature is never on a URL.** `SchoolSettings` keeps the logo
   and signature as bytes; the logo is public (`GET /config/logo`), the
   signature only travels inside a card, as a data URL, to someone allowed to
@@ -587,7 +592,7 @@ one shared underline read as broken.
 
 ## Testing
 
-`pnpm test` — 45 suites, 710 tests, Jest, `maxWorkers: 1`. The integration
+`pnpm test` — 45 suites, 731 tests, Jest, `maxWorkers: 1`. The integration
 suites need a MongoDB binary (`mongodb-memory-server` fetches it on first run)
 and take from about three minutes to ten on a slow machine, mostly bcrypt at
 cost 12. Tests that exercise failures log to the console by design, so judge a

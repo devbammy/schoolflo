@@ -444,6 +444,7 @@ export default function ResultsAdminPage() {
       {filters.class && !filters.subject && (
         <ClassStandings
           classId={filters.class}
+          classLabel={classes.find((c) => c._id === filters.class)?.name || ''}
           term={filters.term}
           academicYear={filters.academicYear}
           sections={

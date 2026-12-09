@@ -34,6 +34,9 @@ const {
 const {
   downloadCertificate,
 } = require('../../src/controllers/certificateController');
+const {
+  downloadClassReportCards,
+} = require('../../src/controllers/resultController');
 
 const YEAR = '2024/2025';
 
@@ -69,6 +72,7 @@ app.get('/school-settings', getSettings);
 app.put('/school-settings', updateSettings);
 app.get('/config/logo', serveLogo);
 app.get('/certificates/:id/download', downloadCertificate);
+app.get('/results/class/:classId/report-cards', downloadClassReportCards);
 app.use(errorHandler);
 
 let admin;
@@ -285,5 +289,87 @@ describe('downloading a Report Card certificate', () => {
       `/certificates/${certificate._id}/download`,
     );
     expect(res.status).toBe(200);
+  });
+});
+
+describe('downloading a whole class of report cards', () => {
+  const route = (classId) => `/results/class/${classId}/report-cards`;
+  // The PDF's bytes, whatever superagent makes of the content type.
+  const binary = (res, cb) => {
+    const chunks = [];
+    res.on('data', (c) => chunks.push(c));
+    res.on('end', () => cb(null, Buffer.concat(chunks)));
+  };
+  // Each page object is written uncompressed as "/Type /Page"; the page tree
+  // is "/Type /Pages".
+  const pages = (pdf) =>
+    (pdf.toString('latin1').match(/\/Type \/Page(?!s)/g) || []).length;
+
+  let bola;
+  let chidi;
+
+  beforeEach(async () => {
+    await Class.updateOne(
+      { _id: basic1._id },
+      { sections: [{ name: 'A' }, { name: 'B' }] },
+    );
+    bola = await User.create({
+      firstName: 'Bola',
+      lastName: 'Ade',
+      password: 'password123',
+      role: 'Student',
+      studentProfile: { class: basic1._id, section: 'B' },
+    });
+    chidi = await User.create({
+      firstName: 'Chidi',
+      lastName: 'Nwosu',
+      password: 'password123',
+      role: 'Student',
+      studentProfile: { class: basic1._id, section: 'A' },
+    });
+    await makeResults(student, basic1, 'First Term', [70, 65]);
+    await makeResults(bola, basic1, 'First Term', [55, 60]);
+    // Chidi's scores are entered but not yet published.
+    await makeResults(chidi, basic1, 'First Term', [80, 75]);
+    await Result.updateMany({ student: chidi._id }, { isPublished: false });
+  });
+
+  const download = (query) =>
+    request(app)
+      .get(route(basic1._id))
+      .query({ term: 'First Term', academicYear: YEAR, ...query })
+      .buffer(true)
+      .parse(binary);
+
+  it('prints one card per student with published results, as one PDF', async () => {
+    const res = await download();
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe('application/pdf');
+    expect(res.headers['content-disposition']).toMatch(/^attachment;/);
+    expect(res.headers['cache-control']).toMatch(/no-store/);
+    expect(res.body.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(pages(res.body)).toBe(2);
+  });
+
+  it("includes unpublished scores only in the admin's preview", async () => {
+    const res = await download({ preview: 'true' });
+    expect(res.status).toBe(200);
+    expect(pages(res.body)).toBe(3);
+    expect(res.headers['content-disposition']).toMatch(/preview/);
+  });
+
+  it('prints a single arm when asked', async () => {
+    const res = await download({ section: 'B' });
+    expect(res.status).toBe(200);
+    expect(pages(res.body)).toBe(1);
+  });
+
+  it('says why when nothing in the class is published', async () => {
+    await Result.updateMany({}, { isPublished: false });
+    const res = await request(app)
+      .get(route(basic1._id))
+      .query({ term: 'First Term', academicYear: YEAR });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/not yet published/);
   });
 });

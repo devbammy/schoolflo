@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Trophy } from 'lucide-react';
+import { Download, Trophy } from 'lucide-react';
 import { resultService } from '../../services/api';
 import { gradeColor } from '../../utils/grading';
+import { downloadPdf } from '../../utils/downloadCertificate';
 
 /**
  * A class's standings for a term, for the admin: every student's average and
@@ -15,6 +16,7 @@ import { gradeColor } from '../../utils/grading';
  */
 export default function ClassStandings({
   classId,
+  classLabel = '',
   term,
   academicYear,
   sections = [],
@@ -23,6 +25,7 @@ export default function ClassStandings({
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [withDrafts, setWithDrafts] = useState(true);
+  const [downloading, setDownloading] = useState(false);
 
   useEffect(() => setScope(''), [classId]);
 
@@ -44,6 +47,34 @@ export default function ClassStandings({
       live = false;
     };
   }, [classId, term, academicYear, scope, withDrafts]);
+
+  // Every card in the arm or class shown, as one PDF for the office to print.
+  // It follows this panel's own choices: the arm picked, and with unpublished
+  // scores only when they are included here, in which case every card that
+  // carries one is stamped PREVIEW.
+  const downloadCards = async () => {
+    setDownloading(true);
+    await downloadPdf(
+      () =>
+        resultService.downloadClassReportCards(classId, {
+          term,
+          academicYear,
+          section: scope || undefined,
+          preview: withDrafts ? 'true' : undefined,
+        }),
+      [
+        classLabel,
+        scope,
+        term,
+        String(academicYear || '').replace('/', '-'),
+        withDrafts ? 'preview' : 'report cards',
+      ]
+        .filter(Boolean)
+        .join(' '),
+      { loading: 'Preparing the report cards…' },
+    );
+    setDownloading(false);
+  };
 
   const choices = [
     { value: '', label: 'Whole class' },
@@ -96,6 +127,20 @@ export default function ClassStandings({
           />
           Include unpublished scores
         </label>
+        <button
+          type="button"
+          className="btn btn--sm btn--secondary"
+          onClick={downloadCards}
+          disabled={downloading || loading || !data?.students?.length}
+          title={
+            withDrafts
+              ? 'Cards with unpublished scores are stamped PREVIEW'
+              : 'Published results only'
+          }
+        >
+          <Download size={14} />
+          {downloading ? 'Preparing…' : 'Download report cards (PDF)'}
+        </button>
         {choices.length > 1 && (
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {choices.map((c) => (

@@ -258,6 +258,14 @@ export const resultService = {
   // A class's standings for a term: { term, academicYear, section? }.
   getClassSummary: (classId, params) =>
     api.get(`/results/class/${classId}/summary`, { params }),
+  // Every report card in the class (or one arm) as one PDF. A card each takes
+  // a moment to build, so a large class outlasts the default 15 seconds.
+  downloadClassReportCards: (classId, params) =>
+    api.get(`/results/class/${classId}/report-cards`, {
+      params,
+      responseType: 'blob',
+      timeout: 180000,
+    }),
   upsert: (data) => api.post('/results', data),
   bulkUpsert: (data) => api.post('/results/bulk', data),
   publish: (data) => api.post('/results/publish', data),
