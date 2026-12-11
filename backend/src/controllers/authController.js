@@ -65,6 +65,35 @@ const register = async (req, res) => {
   // Helper to convert empty strings to null for ObjectId fields
   const cleanObjectId = (val) => (val === '' || !val ? null : val);
 
+  // The same child twice. A student with no email has nothing unique to
+  // collide on, so this form happily made a second account for a pupil the
+  // import (or an earlier press of Save) had already enrolled. The school
+  // then withheld results on, or deactivated, one copy while the child and
+  // their parent went on using the other, and the copy could not be deleted
+  // once a register had been marked for it. Same rule as the CSV import
+  // (userImportService): a name already in that class is refused.
+  if (role === 'Student' && studentProfile?.class) {
+    const existing = await User.findOne({
+      role: 'Student',
+      firstName: String(firstName || '').trim(),
+      lastName: String(lastName || '').trim(),
+      'studentProfile.class': cleanObjectId(studentProfile.class),
+    })
+      .collation({ locale: 'en', strength: 2 })
+      .select('firstName lastName isActive studentProfile.admissionNumber');
+
+    if (existing) {
+      const number = existing.studentProfile?.admissionNumber;
+      throw AppError.conflict(
+        `${existing.firstName} ${existing.lastName} is already in this class` +
+          (number ? ` (admission number ${number})` : '') +
+          (existing.isActive
+            ? '. Edit that student instead of adding them again.'
+            : ', deactivated. Activate that account instead of adding them again.'),
+      );
+    }
+  }
+
   const user = await User.create({
     firstName,
     lastName,

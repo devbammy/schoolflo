@@ -245,8 +245,8 @@ export default function StudentsPage() {
       toast.success(res.data.message);
       load();
       loadStats();
-    } catch {
-      toast.error('Failed to update status');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update status');
     }
   };
 
@@ -257,8 +257,13 @@ export default function StudentsPage() {
       setDeleteConfirm(null);
       load();
       loadStats();
-    } catch {
-      toast.error('Delete failed');
+    } catch (err) {
+      // The server says why: a student with records cannot be deleted, and
+      // "Delete failed" alone left the office retrying a duplicate that was
+      // never going to go.
+      toast.error(err.response?.data?.message || 'Delete failed', {
+        duration: 8000,
+      });
     }
   };
 

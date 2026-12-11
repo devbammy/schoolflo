@@ -27,7 +27,8 @@
     "migrate:class-levels": "node src/utils/fixClassLevels.js",
     "migrate:class-levels:apply": "node src/utils/fixClassLevels.js --apply",
     "migrate:stray-results": "node src/utils/removeStrayResults.js",
-    "migrate:stray-results:apply": "node src/utils/removeStrayResults.js --apply"
+    "migrate:stray-results:apply": "node src/utils/removeStrayResults.js --apply",
+    "find:duplicate-students": "node src/utils/findDuplicateStudents.js"
   },
   "dependencies": {
     "@agendajs/mongo-backend": "^4.0.3",

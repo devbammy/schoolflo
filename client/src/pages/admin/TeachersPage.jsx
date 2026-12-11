@@ -159,8 +159,8 @@ export default function TeachersPage() {
       const r = await userService.toggleStatus(id);
       toast.success(r.data.message);
       load();
-    } catch {
-      toast.error('Failed');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update status');
     }
   };
 
@@ -171,8 +171,10 @@ export default function TeachersPage() {
       toast.success('Teacher deleted');
       setDeleteTarget(null);
       load();
-    } catch {
-      toast.error('Delete failed');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Delete failed', {
+        duration: 8000,
+      });
     } finally {
       setDeleting(false);
     }

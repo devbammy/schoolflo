@@ -273,8 +273,10 @@ export default function ParentsPage() {
       toast.success('Parent deleted');
       setDeleteTarget(null);
       load();
-    } catch {
-      toast.error('Delete failed');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Delete failed', {
+        duration: 8000,
+      });
     } finally {
       setDeleting(false);
     }

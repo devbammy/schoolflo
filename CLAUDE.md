@@ -54,6 +54,7 @@ From `backend/`:
 | Correct those levels (then regrade) | `pnpm migrate:class-levels:apply` |
 | Scores in a subject the class does not take (read-only) | `pnpm migrate:stray-results` |
 | Remove those scores | `pnpm migrate:stray-results:apply` |
+| Students with more than one account (read-only, no apply) | `pnpm find:duplicate-students` |
 
 From `client/`: `pnpm dev` (`:5173`), `pnpm build`, `pnpm lint`.
 
@@ -346,7 +347,12 @@ student is in it, was in it that session, or the row is already filed there.
   password comes back once in the commit response, for a printed login slip.
 - **A student's email is optional.** See "Students with no email" below. Since
   nothing unique then guards against a second import, a student whose name is
-  already in that class is refused.
+  already in that class is refused. **The student form (`register`) refuses
+  the same**: it had no check, and a child enrolled twice reads as three bugs
+  at once. The office withholds results on, or deactivates, one copy while
+  the family uses the other, and the copy cannot be deleted once a register
+  is marked for it. `pnpm find:duplicate-students` lists the copies made
+  before, with which one signs in.
 - **The client commits in batches of 20.** Each account costs a bcrypt hash, so
   one request for a large file outlasted the timeout: the admin was told it had
   failed while the server carried on creating accounts. A batch that gets no
@@ -592,7 +598,7 @@ one shared underline read as broken.
 
 ## Testing
 
-`pnpm test` — 45 suites, 731 tests, Jest, `maxWorkers: 1`. The integration
+`pnpm test` — 46 suites, 736 tests, Jest, `maxWorkers: 1`. The integration
 suites need a MongoDB binary (`mongodb-memory-server` fetches it on first run)
 and take from about three minutes to ten on a slow machine, mostly bcrypt at
 cost 12. Tests that exercise failures log to the console by design, so judge a
