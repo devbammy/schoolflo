@@ -275,6 +275,8 @@ export const resultService = {
     api.get(`/results/class/${classId}`, { params }),
   getHistory: (studentId) => api.get(`/results/student/${studentId}/history`),
   remove: (id) => api.delete(`/results/${id}`),
+  // Every score in one subject: { class, subject, term, academicYear }.
+  removeSubject: (data) => api.post('/results/remove-subject', data),
 };
 
 export const feeService = {

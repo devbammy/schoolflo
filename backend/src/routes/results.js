@@ -12,6 +12,7 @@ const {
   getStudentResultHistory,
   getClassSummary,
   deleteResult,
+  deleteSubjectResults,
   downloadClassReportCards,
 } = require('../controllers/resultController');
 const {
@@ -23,6 +24,7 @@ const {
   classIdParamRules,
   classSummaryRules,
   resultIdParamRules,
+  removeSubjectRules,
   classReportCardsRules,
 } = require('../validators/resultValidators');
 
@@ -82,6 +84,17 @@ router.get(
   protect,
   validate(studentIdParamRules),
   getStudentResultHistory,
+);
+
+// Remove every score in one subject for a class and term, for a subject filed
+// in the wrong place. A POST with a body, not DELETE: the four fields that pick
+// the scores are a body, and some proxies drop the body of a DELETE.
+router.post(
+  '/remove-subject',
+  protect,
+  authorize('Admin', 'Teacher'),
+  validate(removeSubjectRules),
+  deleteSubjectResults,
 );
 
 // Remove a score filed for a student who does not take the subject. Teachers

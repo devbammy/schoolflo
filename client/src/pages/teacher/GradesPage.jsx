@@ -8,6 +8,7 @@ import {
 } from '../../services/api';
 import toast from 'react-hot-toast';
 import RemoveScoreButton from '../../components/results/RemoveScoreButton';
+import RemoveSubjectScoresButton from '../../components/results/RemoveSubjectScoresButton';
 import useFeatureStore from '../../store/featureStore';
 import {
   gradeFor,
@@ -308,6 +309,7 @@ export default function GradesPage() {
                 background: 'var(--clr-bg)',
                 borderBottom: '1px solid var(--clr-border)',
                 display: 'flex',
+                alignItems: 'center',
                 gap: 20,
                 flexWrap: 'wrap',
               }}
@@ -323,6 +325,26 @@ export default function GradesPage() {
                   : max {max}
                 </span>
               ))}
+              {/* Locked to teachers once any of them is published, as the
+                  per-row bin is; an admin removes those. */}
+              {!Object.values(existingResults).some((r) => r.isPublished) && (
+                <span style={{ marginLeft: 'auto' }}>
+                  <RemoveSubjectScoresButton
+                    filters={filters}
+                    className={
+                      classes.find((c) => c._id === filters.class)?.name
+                    }
+                    subjectName={
+                      subjects.find((x) => x._id === filters.subject)?.name
+                    }
+                    count={Object.keys(existingResults).length}
+                    onRemoved={() => {
+                      setScores({});
+                      setExistingResults({});
+                    }}
+                  />
+                </span>
+              )}
             </div>
 
             <div

@@ -914,6 +914,14 @@ by mistake used to stay on the card as an F. A published score may only be
 removed by an admin; doing so recomputes the subject's class statistics and
 resyncs the student's CA tracker. Recorded as `result.delete`.
 
+`POST /results/remove-subject` (`class`, `subject`, `term`, `academicYear`, all
+required) removes every score in one subject for that class and term, for a
+subject filed in the wrong place: a new teacher entered Basic 4's BST scores
+under Basic Technology too, and the per-row bin meant one click per child. Same
+rules as one score, all or nothing: a teacher within scope only while none of
+them is published, an admin at any time. One `result.delete` entry per child,
+with `meta.bulk`.
+
 ### Report remarks — `/report-remarks` and school details — `/school-settings`
 
 | Method | Endpoint | Access |

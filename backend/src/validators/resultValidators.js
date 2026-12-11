@@ -88,6 +88,14 @@ const classSummaryRules = [
   previewQuery(),
 ];
 const resultIdParamRules = [objectIdParam('id', 'Result id')];
+// Every score in one subject for a class and term. All four are required: a
+// missing term would otherwise widen the removal to every term on record.
+const removeSubjectRules = [
+  objectIdBody('class', 'Class'),
+  objectIdBody('subject', 'Subject'),
+  termBody(),
+  academicYearBody(),
+];
 const classReportCardsRules = [
   objectIdParam('classId', 'Class id'),
   termQuery(),
@@ -111,5 +119,6 @@ module.exports = {
   classIdParamRules,
   classSummaryRules,
   resultIdParamRules,
+  removeSubjectRules,
   classReportCardsRules,
 };

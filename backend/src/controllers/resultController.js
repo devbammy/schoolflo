@@ -275,6 +275,93 @@ const deleteResult = async (req, res) => {
   return sendSuccess(res, 200, 'Score removed', { id: result._id });
 };
 
+// @desc    Remove every score in one subject for a class and term
+// @route   POST /api/v1/results/remove-subject
+// @access  Teacher (within their scope, none published), Admin
+//
+// For a whole subject filed in the wrong place: a new teacher entered Basic 4's
+// BST scores under Basic Technology as well, and the only way to take them off
+// was the bin on each row, once per child. The same rules as removing one:
+// the same scope check, the same lock on published scores, an audit entry per
+// child so each one's history still shows it.
+const deleteSubjectResults = async (req, res) => {
+  const { class: classId, subject: subjectId, term, academicYear } = req.body;
+
+  const scopeDenied = await checkTeacherSubjectAccess(req.user, {
+    classId,
+    subjectId,
+  });
+  if (scopeDenied) throw AppError.forbidden(scopeDenied);
+
+  const results = await Result.find({
+    class: classId,
+    subject: subjectId,
+    term,
+    academicYear,
+  })
+    .populate('subject', 'name')
+    .lean();
+  if (!results.length) {
+    throw AppError.notFound('There are no scores in this subject to remove.');
+  }
+
+  // All or nothing for a teacher: removing the drafts and leaving the published
+  // ones would leave the subject half on the cards and look like it had worked.
+  const anyPublished = results.some((r) => r.isPublished);
+  if (anyPublished && req.user.role !== 'Admin') {
+    throw AppError.forbidden(
+      'Some of these scores have been published and are locked. Ask an administrator to remove them.',
+    );
+  }
+
+  await Result.deleteMany({ _id: { $in: results.map((r) => r._id) } });
+
+  for (const result of results) {
+    await audit.record(req, {
+      action: 'result.delete',
+      entity: 'Result',
+      entityId: result._id,
+      entityLabel: result.subject?.name,
+      subject: result.student,
+      changes: audit.diff(
+        {
+          ...result.scores,
+          totalScore: result.totalScore,
+          grade: result.grade,
+        },
+        {},
+      ),
+      meta: {
+        term: result.term,
+        academicYear: result.academicYear,
+        class: result.class,
+        wasPublished: Boolean(result.isPublished),
+        bulk: true,
+      },
+    });
+  }
+
+  // As for one score: published ones were in the class figures and in each
+  // child's CA tracker. Recomputing once covers the whole class.
+  if (anyPublished) {
+    await computeClassStatistics(classId, term, academicYear);
+    for (const result of results.filter((r) => r.isPublished)) {
+      await caTrackingService
+        .syncFromResults(result.student, academicYear)
+        .catch((err) =>
+          console.error(`CA tracker resync failed: ${err.message}`),
+        );
+    }
+  }
+
+  return sendSuccess(
+    res,
+    200,
+    `${results.length} score${results.length === 1 ? '' : 's'} removed`,
+    { removed: results.length },
+  );
+};
+
 // @desc    Bulk upload results for an entire class/subject
 // @route   POST /api/v1/results/bulk
 // @access  Teacher, Admin
@@ -813,6 +900,7 @@ const downloadClassReportCards = async (req, res) => {
 
 module.exports = {
   deleteResult,
+  deleteSubjectResults,
   getClassSummary,
   downloadClassReportCards,
   upsertResult,

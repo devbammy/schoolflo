@@ -256,7 +256,9 @@ correction as a transfer. See [Known gaps](DOCUMENTATION.md#17-known-gaps).
   /results/:id` (`RemoveScoreButton`) does, for a teacher within their scope
   until published and an admin at any time. Removing a published score
   recomputes the class statistics and resyncs the CA tracker, which now drops
-  a subject with no published result left.
+  a subject with no published result left. `POST /results/remove-subject`
+  (`RemoveSubjectScoresButton`) removes a whole subject for a class and term
+  by the same rules, all or nothing, one audit entry per child.
 - The grade preview while typing uses `gradeScales` from `GET /config`, picked
   by the class's level (`scaleForLevel`), never a ladder written in the page. Both score-entry pages used to carry one.
 - `bulkWrite` bypasses `pre('save')`, which is why `utils/scoreValidation.js`

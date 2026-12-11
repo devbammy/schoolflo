@@ -24,6 +24,7 @@ import {
 import useFeatureStore from '../../store/featureStore';
 import ClassStandings from '../../components/results/ClassStandings';
 import RemoveScoreButton from '../../components/results/RemoveScoreButton';
+import RemoveSubjectScoresButton from '../../components/results/RemoveSubjectScoresButton';
 import PrintableReportCard from '../../components/results/PrintableReportCard';
 import {
   gradeFor,
@@ -473,8 +474,43 @@ export default function ResultsAdminPage() {
               Score Entry —{' '}
               {subjects.find((s) => s._id === filters.subject)?.name}
             </span>
-            <span style={{ fontSize: '0.875rem', color: 'var(--clr-text-3)' }}>
+            <span
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                flexWrap: 'wrap',
+                fontSize: '0.875rem',
+                color: 'var(--clr-text-3)',
+              }}
+            >
               {filters.term} • {filters.academicYear}
+              <RemoveSubjectScoresButton
+                filters={filters}
+                className={selectedClass?.name}
+                subjectName={
+                  subjects.find((s) => s._id === filters.subject)?.name
+                }
+                count={subjectCounts[filters.subject]?.scored || 0}
+                publishedCount={
+                  (subjectCounts[filters.subject]?.scored || 0) -
+                  (subjectCounts[filters.subject]?.drafts || 0)
+                }
+                onRemoved={() => {
+                  // Every row's score in this subject, boxes included, or the
+                  // next save would file them all again.
+                  const drop = (prev) =>
+                    Object.fromEntries(
+                      Object.entries(prev).map(([sid, bySubject]) => {
+                        const rest = { ...bySubject };
+                        delete rest[filters.subject];
+                        return [sid, rest];
+                      }),
+                    );
+                  setResults(drop);
+                  setScores(drop);
+                }}
+              />
             </span>
           </div>
           <div
