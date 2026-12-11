@@ -510,6 +510,7 @@ export default function ResultsAdminPage() {
                   setResults(drop);
                   setScores(drop);
                 }}
+                onReload={loadData}
               />
             </span>
           </div>

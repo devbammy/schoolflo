@@ -20,6 +20,7 @@ export default function RemoveSubjectScoresButton({
   count,
   publishedCount = 0,
   onRemoved,
+  onReload,
 }) {
   const [busy, setBusy] = useState(false);
   if (!count) return null;
@@ -45,7 +46,19 @@ export default function RemoveSubjectScoresButton({
       toast.success(res.data.message || 'Scores removed');
       onRemoved?.();
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Could not remove the scores');
+      // No answer is not a refusal: the request may have gone through after
+      // the page stopped waiting, as the first one in production did. Say so,
+      // and reload so the table shows what is really there.
+      if (!err.response) {
+        toast.error(
+          'No answer from the server. The scores may have been removed; reloading to check.',
+        );
+      } else {
+        toast.error(
+          err.response.data?.message || 'Could not remove the scores',
+        );
+      }
+      onReload?.();
     } finally {
       setBusy(false);
     }

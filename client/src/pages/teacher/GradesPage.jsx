@@ -342,6 +342,7 @@ export default function GradesPage() {
                       setScores({});
                       setExistingResults({});
                     }}
+                    onReload={() => setReloadKey((k) => k + 1)}
                   />
                 </span>
               )}

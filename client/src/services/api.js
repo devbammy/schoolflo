@@ -275,8 +275,12 @@ export const resultService = {
     api.get(`/results/class/${classId}`, { params }),
   getHistory: (studentId) => api.get(`/results/student/${studentId}/history`),
   remove: (id) => api.delete(`/results/${id}`),
-  // Every score in one subject: { class, subject, term, academicYear }.
-  removeSubject: (data) => api.post('/results/remove-subject', data),
+  // Every score in one subject: { class, subject, term, academicYear }. A
+  // published class means recomputing its figures and every child's CA
+  // tracker, and the first use in production outlasted the default 15 seconds
+  // while the server carried on and removed them.
+  removeSubject: (data) =>
+    api.post('/results/remove-subject', data, { timeout: 120000 }),
 };
 
 export const feeService = {

@@ -301,8 +301,17 @@ const deleteSubjectResults = async (req, res) => {
   })
     .populate('subject', 'name')
     .lean();
+  // Nothing left is success, not a 404. The first use in production removed the
+  // scores but outlasted the browser's 15-second wait, so the button stayed and
+  // the admin's second press was told there was nothing to remove, which read as
+  // the removal having failed. Asking twice for the same result is not an error.
   if (!results.length) {
-    throw AppError.notFound('There are no scores in this subject to remove.');
+    return sendSuccess(
+      res,
+      200,
+      'There are no scores left in this subject. They may already have been removed.',
+      { removed: 0 },
+    );
   }
 
   // All or nothing for a teacher: removing the drafts and leaving the published
@@ -316,42 +325,51 @@ const deleteSubjectResults = async (req, res) => {
 
   await Result.deleteMany({ _id: { $in: results.map((r) => r._id) } });
 
-  for (const result of results) {
-    await audit.record(req, {
-      action: 'result.delete',
-      entity: 'Result',
-      entityId: result._id,
-      entityLabel: result.subject?.name,
-      subject: result.student,
-      changes: audit.diff(
-        {
-          ...result.scores,
-          totalScore: result.totalScore,
-          grade: result.grade,
+  // In parallel: one at a time, a round trip each to a distant database, is part
+  // of what kept the first production use past the browser's wait.
+  await Promise.all(
+    results.map((result) =>
+      audit.record(req, {
+        action: 'result.delete',
+        entity: 'Result',
+        entityId: result._id,
+        entityLabel: result.subject?.name,
+        subject: result.student,
+        changes: audit.diff(
+          {
+            ...result.scores,
+            totalScore: result.totalScore,
+            grade: result.grade,
+          },
+          {},
+        ),
+        meta: {
+          term: result.term,
+          academicYear: result.academicYear,
+          class: result.class,
+          wasPublished: Boolean(result.isPublished),
+          bulk: true,
         },
-        {},
-      ),
-      meta: {
-        term: result.term,
-        academicYear: result.academicYear,
-        class: result.class,
-        wasPublished: Boolean(result.isPublished),
-        bulk: true,
-      },
-    });
-  }
+      }),
+    ),
+  );
 
   // As for one score: published ones were in the class figures and in each
-  // child's CA tracker. Recomputing once covers the whole class.
+  // child's CA tracker. Recomputing once covers the whole class; the trackers
+  // are one per child, so they resync side by side.
   if (anyPublished) {
     await computeClassStatistics(classId, term, academicYear);
-    for (const result of results.filter((r) => r.isPublished)) {
-      await caTrackingService
-        .syncFromResults(result.student, academicYear)
-        .catch((err) =>
-          console.error(`CA tracker resync failed: ${err.message}`),
-        );
-    }
+    await Promise.all(
+      results
+        .filter((r) => r.isPublished)
+        .map((result) =>
+          caTrackingService
+            .syncFromResults(result.student, academicYear)
+            .catch((err) =>
+              console.error(`CA tracker resync failed: ${err.message}`),
+            ),
+        ),
+    );
   }
 
   return sendSuccess(

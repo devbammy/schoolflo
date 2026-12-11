@@ -262,9 +262,17 @@ describe('removing every score in a subject', () => {
     expect(await Result.countDocuments({ subject: french._id })).toBe(3);
   });
 
-  it('answers 404 when the subject has no scores there', async () => {
+  // The first use in production removed the scores but outlasted the browser's
+  // wait; the admin pressed again and was told it had failed.
+  it('answers a second press with success and nothing removed', async () => {
+    for (const p of pupils) await file(p, french, 60);
     actingUser = admin;
-    expect((await removeSubject(french)).status).toBe(404);
+
+    expect((await removeSubject(french)).body.data.removed).toBe(3);
+    const again = await removeSubject(french);
+
+    expect(again.status).toBe(200);
+    expect(again.body.data.removed).toBe(0);
   });
 
   describe('once any of them is published', () => {

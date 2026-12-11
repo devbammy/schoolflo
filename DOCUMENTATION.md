@@ -920,7 +920,10 @@ subject filed in the wrong place: a new teacher entered Basic 4's BST scores
 under Basic Technology too, and the per-row bin meant one click per child. Same
 rules as one score, all or nothing: a teacher within scope only while none of
 them is published, an admin at any time. One `result.delete` entry per child,
-with `meta.bulk`.
+with `meta.bulk`. Nothing left to remove answers 200 with `removed: 0`, not
+404: the first use in production outlasted the browser's 15-second wait while
+the server removed the scores, and the admin's second press read as a failure.
+The client waits 2 minutes for it and reloads the table on any failure.
 
 ### Report remarks — `/report-remarks` and school details — `/school-settings`
 
